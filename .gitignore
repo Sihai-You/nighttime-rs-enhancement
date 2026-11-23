@@ -1,0 +1,17 @@
+# 数据与模型权重（体积大，不入库）
+data/
+checkpoints/
+*.pt
+*.pth
+*.onnx
+
+# 运行产物
+__pycache__/
+*.pyc
+*.log
+results/*/train_low/
+results/*/variants/
+results/*/eval/
+
+# 系统文件
+.DS_Store

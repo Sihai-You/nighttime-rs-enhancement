@@ -1,0 +1,21 @@
+{
+  "method": "Zero-DCE (quality-guided)",
+  "detector": "VEDAI clean-trained YOLOv8n",
+  "results": {
+    "low": {
+      "n": 186,
+      "mAP50": 0.0864,
+      "mAP50-95": 0.0292
+    },
+    "zerodce": {
+      "n": 186,
+      "mAP50": 0.0141,
+      "mAP50-95": 0.0042
+    }
+  },
+  "gain(vs-low)": {
+    "mAP50": -0.0723,
+    "mAP50-95": -0.025,
+    "rel_mAP50_%": -83.7
+  }
+}
