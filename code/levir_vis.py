@@ -69,10 +69,10 @@ def main():
         a, b = x[:, :3], x[:, 3:]
         da = degrade_tensor(a, seed=1000 + i)
         db = degrade_tensor(b, seed=1000 + i)
-        ea_q = eq(da.to(device)).cpu()
-        eb_q = eq(db.to(device)).cpu()
-        ea_t = et(da.to(device)).cpu()
-        eb_t = et(db.to(device)).cpu()
+        ea_q = eq(da.to(device)).detach().cpu()
+        eb_q = eq(db.to(device)).detach().cpu()
+        ea_t = et(da.to(device)).detach().cpu()
+        eb_t = et(db.to(device)).detach().cpu()
 
         pred_clean = to_pred(fc, torch.cat([a, b], 1), device)
         pred_low = to_pred(fc, torch.cat([da, db], 1), device)
@@ -90,8 +90,12 @@ def main():
         for r, (rname, ra, rb, rpred) in enumerate(rows):
             for c, img in enumerate([ra, rb, l, rpred]):
                 ax = axes[r, c]
-                im = img[0].permute(1, 2, 0).clamp(0, 1).numpy() if c < 2 else img[0, 0].numpy()
-                cmap = None if c < 2 else "jet"
+                if c < 2:
+                    im = img[0].permute(1, 2, 0).clamp(0, 1).numpy()
+                    cmap = None
+                else:
+                    im = img.squeeze().numpy()
+                    cmap = "jet"
                 ax.imshow(im, cmap=cmap, vmin=0, vmax=1)
                 ax.set_xticks([]); ax.set_yticks([])
                 if r == 0:
