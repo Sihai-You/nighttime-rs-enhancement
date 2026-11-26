@@ -1,0 +1,23 @@
+{
+  "paradigm": "q",
+  "epochs": 40,
+  "lam": 0.1,
+  "clean": {
+    "precision": 0.4804,
+    "recall": 0.4688,
+    "f1": 0.4746,
+    "iou": 0.3111
+  },
+  "low": {
+    "precision": 1.0,
+    "recall": 0.0,
+    "f1": 0.0,
+    "iou": 0.0
+  },
+  "enhanced": {
+    "precision": 0.3796,
+    "recall": 0.1211,
+    "f1": 0.1836,
+    "iou": 0.1011
+  }
+}
