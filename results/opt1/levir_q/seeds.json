@@ -1,0 +1,76 @@
+{
+  "domain": "levir",
+  "paradigm": "q",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "epochs": 40,
+  "lam": 0.1,
+  "results": [
+    {
+      "seed": 0,
+      "clean": {
+        "precision": 0.9044,
+        "recall": 0.881,
+        "f1": 0.8925,
+        "iou": 0.8059
+      },
+      "low": {
+        "precision": 0.9896,
+        "recall": 0.002,
+        "f1": 0.004,
+        "iou": 0.002
+      },
+      "enhanced": {
+        "precision": 0.8925,
+        "recall": 0.668,
+        "f1": 0.7641,
+        "iou": 0.6183
+      }
+    },
+    {
+      "seed": 1,
+      "clean": {
+        "precision": 0.9044,
+        "recall": 0.881,
+        "f1": 0.8925,
+        "iou": 0.8059
+      },
+      "low": {
+        "precision": 0.9896,
+        "recall": 0.002,
+        "f1": 0.004,
+        "iou": 0.002
+      },
+      "enhanced": {
+        "precision": 0.8896,
+        "recall": 0.6812,
+        "f1": 0.7716,
+        "iou": 0.6281
+      }
+    },
+    {
+      "seed": 2,
+      "clean": {
+        "precision": 0.9044,
+        "recall": 0.881,
+        "f1": 0.8925,
+        "iou": 0.8059
+      },
+      "low": {
+        "precision": 0.9896,
+        "recall": 0.002,
+        "f1": 0.004,
+        "iou": 0.002
+      },
+      "enhanced": {
+        "precision": 0.8831,
+        "recall": 0.7203,
+        "f1": 0.7934,
+        "iou": 0.6576
+      }
+    }
+  ]
+}

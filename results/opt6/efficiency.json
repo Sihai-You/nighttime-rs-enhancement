@@ -1,0 +1,20 @@
+{
+  "Enhancer (Ours, U-Net base32)": {
+    "params_M": 1.927,
+    "MACs_G": 9.284,
+    "GFLOPs": 18.568,
+    "latency_ms": 2.71
+  },
+  "Zero-DCE (DCE-Net)": {
+    "params_M": 0.048,
+    "MACs_G": 3.133,
+    "GFLOPs": 6.266,
+    "latency_ms": 0.71
+  },
+  "FC-EF (change detector)": {
+    "params_M": 14.787,
+    "MACs_G": 32.22,
+    "GFLOPs": 64.439,
+    "latency_ms": 5.23
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "ablation": "prior",
+  "items": [
+    {
+      "prior": "L1",
+      "enhanced": {
+        "precision": 0.8764,
+        "recall": 0.8432,
+        "f1": 0.8595,
+        "iou": 0.7536
+      }
+    },
+    {
+      "prior": "TV",
+      "enhanced": {
+        "precision": 0.8863,
+        "recall": 0.812,
+        "f1": 0.8476,
+        "iou": 0.7354
+      }
+    },
+    {
+      "prior": "exposure",
+      "enhanced": {
+        "precision": 0.8548,
+        "recall": 0.7386,
+        "f1": 0.7925,
+        "iou": 0.6563
+      }
+    }
+  ]
+}

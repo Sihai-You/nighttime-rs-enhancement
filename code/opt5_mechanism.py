@@ -23,27 +23,8 @@ from s2looking_baseline import S2LookingCD
 from s2looking_enhance import CKPT as S2_CKPT
 
 
-class EnhancePair(Dataset):
-    """对 low 数据集的 A/B 分别做 torch 增强，输出 6ch。"""
-    def __init__(self, base, enhancer):
-        self.base = base
-        self.en = enhancer
-
-    def __len__(self):
-        return len(self.base)
-
-    def __getitem__(self, i):
-        x, l = self.base[i]
-        a = x[:3]
-        b = x[3:]
-        with torch.no_grad():
-            ea = self.en(a.unsqueeze(0)).squeeze(0)
-            eb = self.en(b.unsqueeze(0)).squeeze(0)
-        return torch.cat([ea, eb], 0), l
-
-
 @torch.no_grad()
-def extract_feats(fc, loader, device):
+def extract_feats(fc, loader, device, enhancer=None):
     feats = []
     def hook(m, i, o):
         feats.append(o.detach().cpu().flatten(2).mean(-1))  # [B, C]
@@ -51,6 +32,9 @@ def extract_feats(fc, loader, device):
     fc.eval()
     for x, _ in loader:
         x = x.to(device)
+        if enhancer is not None:
+            a, b = x[:, :3], x[:, 3:]
+            x = torch.cat([enhancer(a), enhancer(b)], 1)
         fc(x)
     h.remove()
     return torch.cat(feats, 0).numpy()  # [N, C]
@@ -68,10 +52,10 @@ def mmd_rbf(X, Y):
     return Kxx.mean() + Kyy.mean() - 2 * Kxy.mean()
 
 
-def frechet(mu1, S1, mu2, S2, eps=1e-6):
-    mu1 = np.asarray(mu1); mu2 = np.asarray(mu2)
+def frechet(mu1, S1, mu2, S2):
+    from scipy.linalg import sqrtm
     diff = mu1 - mu2
-    covmean = np.sqrt(S1 @ S2 + eps * np.eye(S1.shape[0]))
+    covmean = sqrtm(S1 @ S2)
     if np.iscomplexobj(covmean):
         covmean = covmean.real
     return float(diff @ diff + np.trace(S1 + S2 - 2 * covmean))
@@ -112,15 +96,25 @@ def main():
         en.load_state_dict(torch.load(os.path.join(enh_dir, f"enh_{par}", "best.pth"),
                                       map_location=device, weights_only=True))
         en.eval()
-        feats[f"enh_{par}"] = extract_feats(fc, build_loader(EnhancePair(low_ds, en)), device)
+        feats[f"enh_{par}"] = extract_feats(fc, build_loader(low_ds), device, enhancer=en)
+
+    # 特征降维（PCA 32 维）用于 FID；MMD 用全维特征
+    allf = np.concatenate([feats[k] for k in ["clean", "low", "enh_q", "enh_t"]], 0)
+    mu_all = allf.mean(0)
+    _, _, Vt = np.linalg.svd(allf - mu_all, full_matrices=False)
+    n_comp = 32
+    P = Vt[:n_comp].T
+    red = {k: (feats[k] - mu_all) @ P for k in feats}
 
     # FID / MMD
     dist = {}
     for cond in ["low", "enh_q", "enh_t"]:
-        mu_c, S_c = feats["clean"].mean(0), np.cov(feats["clean"].T) + 1e-6 * np.eye(feats["clean"].shape[1])
-        mu_x, S_x = feats[cond].mean(0), np.cov(feats[cond].T) + 1e-6 * np.eye(feats[cond].shape[1])
+        a, b = red["clean"], red[cond]
+        mu_c, S_c = a.mean(0), np.cov(a.T) + 1e-4 * np.eye(n_comp)
+        mu_x, S_x = b.mean(0), np.cov(b.T) + 1e-4 * np.eye(n_comp)
+        fid = frechet(mu_c, S_c, mu_x, S_x)
         dist[cond] = {
-            "FID": round(frechet(mu_c, S_c, mu_x, S_x), 4),
+            "FID": round(fid, 4),
             "MMD": round(float(mmd_rbf(feats["clean"], feats[cond])), 6),
         }
         print(f"[{args.domain}] clean vs {cond}: FID={dist[cond]['FID']} MMD={dist[cond]['MMD']}", flush=True)
@@ -133,6 +127,20 @@ def main():
     tsne = TSNE(n_components=2, perplexity=30, init="pca", learning_rate="auto",
                 random_state=0).fit_transform(allf)
     tsne_out = [{"x": float(p[0]), "y": float(p[1]), "label": l} for p, l in zip(tsne, labels)]
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    colors = {"clean": "#2ca02c", "low": "#d62728", "enh_q": "#ff7f0e", "enh_t": "#1f77b4"}
+    fig, ax = plt.subplots(figsize=(7, 6))
+    for lab in ["clean", "low", "enh_q", "enh_t"]:
+        pts = np.array([[p["x"], p["y"]] for p in tsne_out if p["label"] == lab])
+        ax.scatter(pts[:, 0], pts[:, 1], s=8, c=colors[lab], label=lab, alpha=0.7)
+    ax.legend()
+    ax.set_title(f"{args.domain}: detector-feature t-SNE")
+    plt.tight_layout()
+    plt.savefig(os.path.join(args.out, f"{args.domain}_tsne.png"), dpi=150)
+    plt.close(fig)
 
     with open(os.path.join(args.out, f"{args.domain}_mechanism.json"), "w") as f:
         json.dump({"domain": args.domain, "n": args.maxn, "distance": dist,

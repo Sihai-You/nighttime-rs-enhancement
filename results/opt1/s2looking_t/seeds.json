@@ -1,0 +1,76 @@
+{
+  "domain": "s2looking",
+  "paradigm": "t",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "epochs": 40,
+  "lam": 0.1,
+  "results": [
+    {
+      "seed": 0,
+      "clean": {
+        "precision": 0.4804,
+        "recall": 0.4688,
+        "f1": 0.4746,
+        "iou": 0.3111
+      },
+      "low": {
+        "precision": 1.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "enhanced": {
+        "precision": 0.4542,
+        "recall": 0.2109,
+        "f1": 0.2881,
+        "iou": 0.1683
+      }
+    },
+    {
+      "seed": 1,
+      "clean": {
+        "precision": 0.4804,
+        "recall": 0.4688,
+        "f1": 0.4746,
+        "iou": 0.3111
+      },
+      "low": {
+        "precision": 1.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "enhanced": {
+        "precision": 0.3981,
+        "recall": 0.2595,
+        "f1": 0.3142,
+        "iou": 0.1864
+      }
+    },
+    {
+      "seed": 2,
+      "clean": {
+        "precision": 0.4804,
+        "recall": 0.4688,
+        "f1": 0.4746,
+        "iou": 0.3111
+      },
+      "low": {
+        "precision": 1.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "iou": 0.0
+      },
+      "enhanced": {
+        "precision": 0.4591,
+        "recall": 0.2151,
+        "f1": 0.2929,
+        "iou": 0.1716
+      }
+    }
+  ]
+}

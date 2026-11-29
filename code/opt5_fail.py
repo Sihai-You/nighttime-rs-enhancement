@@ -103,10 +103,10 @@ def main():
             pl = torch.sigmoid(fc(torch.cat([da, db], 1).to(device))).cpu()
             pt = torch.sigmoid(fc(torch.cat([ea, eb], 1).to(device))).cpu()
 
-        fig, axes = plt.subplots(4, 4, figsize=(14, 14))
+        fig, axes = plt.subplots(3, 4, figsize=(14, 10))
         for rr, (rname, ra, rb, rpred) in enumerate([
                 ("clean", a, b, pc), ("night", da, db, pl),
-                ("enh-T", ea, eb, pt), ("GT", l, l, l)]):
+                ("enh-T", ea, eb, pt)]):
             for c, img in enumerate([ra, rb, l, rpred]):
                 ax = axes[rr, c]
                 if c < 2:

@@ -1,0 +1,32 @@
+{
+  "ablation": "capacity",
+  "items": [
+    {
+      "base": 16,
+      "enhanced": {
+        "precision": 0.8879,
+        "recall": 0.8096,
+        "f1": 0.8469,
+        "iou": 0.7345
+      }
+    },
+    {
+      "base": 32,
+      "enhanced": {
+        "precision": 0.8804,
+        "recall": 0.8291,
+        "f1": 0.854,
+        "iou": 0.7452
+      }
+    },
+    {
+      "base": 64,
+      "enhanced": {
+        "precision": 0.8862,
+        "recall": 0.8313,
+        "f1": 0.8579,
+        "iou": 0.7511
+      }
+    }
+  ]
+}

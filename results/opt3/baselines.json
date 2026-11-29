@@ -1,0 +1,114 @@
+{
+  "levir": {
+    "clean": {
+      "precision": 0.9044,
+      "recall": 0.881,
+      "f1": 0.8925,
+      "iou": 0.8059
+    },
+    "low": {
+      "precision": 0.9896,
+      "recall": 0.002,
+      "f1": 0.004,
+      "iou": 0.002
+    },
+    "HE": {
+      "precision": 0.7253,
+      "recall": 0.0249,
+      "f1": 0.0481,
+      "iou": 0.0246
+    },
+    "Gamma": {
+      "precision": 0.9861,
+      "recall": 0.0051,
+      "f1": 0.0102,
+      "iou": 0.0051
+    },
+    "CLAHE": {
+      "precision": 0.9548,
+      "recall": 0.003,
+      "f1": 0.0061,
+      "iou": 0.003
+    },
+    "Retinex(MSR)": {
+      "precision": 0.0897,
+      "recall": 0.003,
+      "f1": 0.0059,
+      "iou": 0.0029
+    },
+    "Zero-DCE": {
+      "precision": 0.4041,
+      "recall": 0.0,
+      "f1": 0.0001,
+      "iou": 0.0
+    },
+    "Ours_Q": {
+      "precision": 0.891,
+      "recall": 0.7435,
+      "f1": 0.8106,
+      "iou": 0.6816
+    },
+    "Ours_T": {
+      "precision": 0.8803,
+      "recall": 0.835,
+      "f1": 0.857,
+      "iou": 0.7498
+    }
+  },
+  "s2looking": {
+    "clean": {
+      "precision": 0.4804,
+      "recall": 0.4688,
+      "f1": 0.4746,
+      "iou": 0.3111
+    },
+    "low": {
+      "precision": 1.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0
+    },
+    "HE": {
+      "precision": 0.1278,
+      "recall": 0.0027,
+      "f1": 0.0052,
+      "iou": 0.0026
+    },
+    "Gamma": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0
+    },
+    "CLAHE": {
+      "precision": 0.1111,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0
+    },
+    "Retinex(MSR)": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0
+    },
+    "Zero-DCE": {
+      "precision": 0.0003,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0
+    },
+    "Ours_Q": {
+      "precision": 0.3796,
+      "recall": 0.1211,
+      "f1": 0.1836,
+      "iou": 0.1011
+    },
+    "Ours_T": {
+      "precision": 0.457,
+      "recall": 0.2268,
+      "f1": 0.3032,
+      "iou": 0.1787
+    }
+  }
+}
