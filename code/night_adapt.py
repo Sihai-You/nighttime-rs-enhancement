@@ -48,6 +48,7 @@ def main():
     ap.add_argument('--night_thresh', type=float, default=70.0)
     ap.add_argument('--night_min', type=float, default=5.0)
     ap.add_argument('--day_thresh', type=float, default=110.0)
+    ap.add_argument('--seed', type=int, default=0)
     args = ap.parse_args()
 
     os.environ['CUDA_VISIBLE_DEVICES'] = args.device
@@ -90,8 +91,8 @@ def main():
     print(f'[train] fine-tune {args.base_ckpt} on day+night, {args.epochs} epochs', flush=True)
     model = YOLO(args.base_ckpt)
     model.train(data=train_yaml, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
-                device=args.device, project=os.path.join(args.out, 'run'), name='adapt',
-                exist_ok=True, verbose=True, plots=False)
+                device=0, project=os.path.join(args.out, 'run'), name='adapt',
+                exist_ok=True, verbose=True, plots=False, seed=args.seed)
 
     best = os.path.join(args.out, 'run', 'adapt', 'weights', 'best.pt')
     if not os.path.exists(best):
@@ -109,7 +110,7 @@ def main():
                 f"nc: {nc}\nnames: {names}\n")
 
     det = YOLO(best)
-    m = det.val(data=test_yaml, imgsz=args.imgsz, batch=args.batch, device=args.device,
+    m = det.val(data=test_yaml, imgsz=args.imgsz, batch=args.batch, device=0,
                 split='val', verbose=False, project=os.path.join(args.out, 'eval'),
                 name='test_night', exist_ok=True)
     res = {

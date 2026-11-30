@@ -20,6 +20,7 @@ Retinex 分解：I = R · L（反射率 × 照度）。夜间退化本质是照�
 """
 import os, sys, json, time, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -66,11 +67,15 @@ class IllumNet(nn.Module):
 class RetinexEnhancer(nn.Module):
     """可学习 Retinex 增强器：估计照度 L + 任务驱动 γ 增强。"""
 
-    def __init__(self, base=32):
+    def __init__(self, base=32, learnable_gamma=True):
         super().__init__()
         self.l_net = IllumNet(base)
-        # γ：可学习标量（logit 参数化 → sigmoid 映射到 (0,1)，初始 0.5）
-        self.gamma_raw = nn.Parameter(torch.tensor(0.0))
+        self.learnable_gamma = learnable_gamma
+        if learnable_gamma:
+            # γ：可学习标量（logit 参数化 → sigmoid 映射到 (0,1)，初始 0.5）
+            self.gamma_raw = nn.Parameter(torch.tensor(0.0))
+        else:
+            self.register_buffer("gamma_raw", torch.tensor(0.0))  # γ 固定 0.5
         self.eps = 1e-6
 
     def gamma(self):
@@ -126,11 +131,18 @@ def main():
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--lam", type=float, default=0.1)
     ap.add_argument("--lam-tv", type=float, default=0.01)
+    ap.add_argument("--gamma-fixed", action="store_true",
+                    help="固定 γ=0.5（消融：可学习 γ vs 固定 γ）")
     ap.add_argument("--device", type=int, default=0)
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=str, default="results/retinex")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4)
     args = ap.parse_args()
+
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
 
     device = torch.device(f"cuda:{args.device}" if torch.cuda.is_available() else "cpu")
     os.makedirs(args.out, exist_ok=True)
@@ -143,9 +155,10 @@ def main():
         p.requires_grad_(False)
     print(f"[retinex {args.paradigm}] FC-EF loaded (frozen)", flush=True)
 
-    enhancer = RetinexEnhancer().to(device)
+    enhancer = RetinexEnhancer(learnable_gamma=not args.gamma_fixed).to(device)
     n = sum(p.numel() for p in enhancer.parameters())
-    print(f"[retinex {args.paradigm}] RetinexEnhancer params={n/1e6:.3f}M", flush=True)
+    print(f"[retinex {args.paradigm}] RetinexEnhancer params={n/1e6:.3f}M "
+          f"(gamma={'learnable' if not args.gamma_fixed else 'fixed'})", flush=True)
 
     train_ds = LEVIRCD("train", mode="clean", aug=True, limit=args.limit)
     train_dl = DataLoader(train_ds, batch_size=args.batch, shuffle=True,
