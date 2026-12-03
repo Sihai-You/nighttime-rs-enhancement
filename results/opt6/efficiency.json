@@ -16,5 +16,17 @@
     "MACs_G": 32.22,
     "GFLOPs": 64.439,
     "latency_ms": 5.23
+  },
+  "RetinexEnhancer (IllumNet base32)": {
+    "params_M": 1.927,
+    "GFLOPs@256": 18.56,
+    "latency_ms@256": 3.43
+  },
+  "ResEnh (detection)": {
+    "params_M": 0.048,
+    "GFLOPs@256": 6.266,
+    "GFLOPs@640": 39.164,
+    "latency_ms@256": 0.82,
+    "latency_ms@640": 4.74
   }
 }
