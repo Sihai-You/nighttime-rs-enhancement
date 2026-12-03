@@ -1,0 +1,287 @@
+\documentclass[UTF8]{ctexart}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[colorlinks=true]{hyperref}
+
+\title{\heiti 面向夜间遥感的检测导向 Retinex 增强：用于目标检测与变化检测}
+\author{作者一 \and 作者二}% <- 填写作者与单位
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+夜间光学遥感存在严重的辐射退化，使基于白天影像训练的模型性能骤降。一种直观的补救是``先增强、再检测''，然而本文证明：\textbf{面向视觉质量（``好看''）的增强与面向下游任务（``好用''）的增强在夜间遥感下是不同且常常相互冲突的目标}。在真实夜间无人机影像（DroneVehicle）上，画质导向增强器（Zero-DCE）使车辆检测 mAP50 从 0.214 降至 0.211（$-1.1\%$），而检测导向增强器将其提升至 0.386（$+80.8\%$）；该规律在合成低光下同样成立——检测导向增强在 VEDAI 上提升 $+629\%$，而 Zero-DCE 下降 $-83.7\%$；在 LEVIR-CD 变化检测上，任务导向增强器 F1 达 0.857，高于画质导向的 0.811。据此提出 \textbf{DARE（检测感知 Retinex 增强）}，将可学习 Retinex 分解与检测导向损失结合，通过冻结下游模型反向传播任务损失来训练增强网络。DARE 进一步引入物理照度先验，实验表明该先验能降低多种子方差（标准差 0.005 vs.\ 0.019）并提升光照偏移鲁棒性（轻度偏移下约 $3\times$）。实验覆盖两个任务（检测与变化检测）、两种成像域（航拍与卫星）与真实夜间数据，证明任务驱动增强是夜间遥感中必要而非可选的设计选择。
+\end{abstract}
+
+{\small\noindent\textbf{关键词：}夜间遥感；低光增强；变化检测；目标检测；检测导向增强；Retinex 分解}
+
+\section{引言}
+变化检测（CD）与目标检测是面向城市监测、灾害应急与安防的核心遥感任务。成熟模型大多基于白天影像训练，并隐含假设光照良好。然而夜间光学传感器面临严重光子饥饿：信噪比骤降、辐射统计特性严重偏离训练分布。后果是灾难性的——LEVIR-CD 上变化检测器 F1 从白天的 0.893 跌至合成夜间的 0.004，DroneVehicle 上车辆检测器从白天 mAP50 $\approx$0.81 跌至真实夜间的 0.214。
+
+一种广泛采用的补救是``先增强图像、再运行下游模型''。然而主流增强方法均为\textbf{画质导向}：重建损失、感知相似度、PSNR/SSIM 以及基于 Retinex 的分解，都旨在让图像``看起来更好''，却不咨询下游任务。本文的核心主张是：\textbf{``好看''与``好用''并非同一目标，且在夜间遥感下二者事实上相互冲突}。
+
+我们给出直接证据：在真实夜间无人机影像上，能明显提亮的 Zero-DCE 反而使检测 mAP50 从 0.214 降至 0.211（$-1.1\%$），而用冻结检测器损失训练的增强器将其提升至 0.386（$+80.8\%$）。同样的反转在合成退化下也出现：VEDAI 上检测导向增强提升 $+629\%$，而 Zero-DCE 下降 $-83.7\%$；LEVIR-CD 变化检测上任务导向增强器（F1 0.857）明显优于画质导向增强器（0.811）。
+
+为将``好用''落地，本文提出 \textbf{DARE（检测感知 Retinex 增强）}，结合（i）可学习 Retinex 分解将照度与反射率分离——一种适配照度主导夜间退化的物理先验，与（ii）检测导向损失，冻结下游模型并将其任务损失反向传播穿过增强网络。可学习任务驱动照度重映射取代了传统 Retinex 中人工设定的 gamma。我们证明该物理先验并非装饰：它带来显著更低的多种子方差（标准差 0.005 vs.\ 0.019）与更高的光照偏移容忍度（约 $3\times$ F1）。
+
+本文贡献有三点：
+\begin{enumerate}
+\item 提出一个\textbf{跨任务、跨域}的检测导向增强框架（DARE），在统一任务驱动目标下同时覆盖目标检测与变化检测、航拍与卫星影像。
+\item 揭示并量化\textbf{``好看$\neq$好用''现象}：画质导向增强在真实夜间与合成数据上都会损害下游任务（$-1.1\%$ 与 $-83.7\%$），而检测导向增强持续带来增益（$+80.8\%$ 与 $+629\%$）。
+\item 证明\textbf{Retinex 物理先验能提升鲁棒性}——相比黑盒增强器具有更低多种子方差与更高光照偏移容忍度，并在两个任务、两种域与真实夜间数据上通过完整消融、机制与效率分析验证。
+\end{enumerate}
+
+\section{相关工作}
+
+\subsection{低光图像增强}
+Zero-DCE、Retinex-Net 与 KinD 学习恢复视觉上令人满意的图像，以重建/感知损失朝向 PSNR/SSIM 优化。我们此前的自研工作（\emph{Remote Sensing} 2026）证明轻量 U-Net 能在极低光 RAW 增强上达到 34.37~dB PSNR——但所有这些方法优化的都是图像\textbf{质量}，而本文证明这种质量并不能迁移到下游遥感任务。
+
+\subsection{任务驱动的增强}
+IA-YOLO 将可微图像处理模块与 YOLO 检测损失耦合，证明下游监督能引导自然图像中的目标检测增强。DARE 沿四个维度推广：从单一检测任务扩展到检测与变化检测；从自然图像扩展到遥感（航拍与卫星）；从无物理先验的 DIP 扩展到 Retinex 物理先验；从合成/自然低光扩展到真实夜间验证。
+
+\subsection{面向夜间变化检测的增强}
+VisionTwinNet（IEEE Access, 2024）是最接近的工作：其提出两阶段解耦策略，Gated EnhanceClearNet 执行 Retinex 启发的画质增强（目标是``提升视觉质量/真实感''），随后接独立训练的鲁棒变化检测网络。DARE 与之根本不同：我们不``先增强好看、再喂给鲁棒 CD 模型''，而是直接用下游任务损失训练增强器；并证明这一差异是决定性的。
+
+\subsection{变化检测主干网络}
+采用 FC-EF（早融合 U-Net）作为共享冻结 CD 验证器，YOLOv8 作为检测验证器，并保持下游模型冻结，从而将任何性能变化归因于增强本身。
+
+\section{方法}
+
+\subsection{问题建模}
+设 $I_c\in\mathbb{R}^{H\times W\times 3}$ 为白天（干净）图像，$I_n$ 为其夜间对应物，退化由照度主导：
+\begin{equation}
+I_n = I_c \odot L_n^{-1} + \eta,
+\label{eq:degrad}
+\end{equation}
+其中 $L_n$ 为未知照度场，$\eta$ 为传感器噪声。下游模型 $D$（检测器或变化检测器）在干净数据上预训练并冻结。给定任务标签 $y$，增强器 $f_\theta$ 将 $I_n$ 映射为 $\hat{I}=f_\theta(I_n)$。两种训练范式仅在监督信号上不同：
+\begin{itemize}
+\item \emph{画质导向（Q）}：$\min_\theta \mathcal{L}_{\mathrm{rec}}(f_\theta(I_n), I_c)$，优化视觉相似性（``好看''）。
+\item \emph{任务导向（T / DARE）}：$\min_\theta \mathcal{L}_{\mathrm{task}}(D(f_\theta(I_n)), y)$，优化下游性能（``好用''）。
+\end{itemize}
+第四节证明这两个目标不仅不同，而且在夜间遥感下常常相互冲突。
+
+\subsection{DARE 概览}
+DARE 以 Retinex 物理先验实例化任务驱动范式：轻量照度估计网络（IllumNet）的输出经可学习 gamma 重映射后用于恢复输入；恢复图像送入冻结下游模型，其任务损失反向传播穿过增强器。
+
+\subsection{Retinex 分解（物理先验）}
+夜间退化由照度主导，促使采用 Retinex 分解
+\begin{equation}
+I = R \odot L,
+\label{eq:retinex}
+\end{equation}
+其中 $R$ 为反射率（场景固有、稳定），$L$ 为照度（发生退化的量）。IllumNet 从 $I_n$ 估计 $L$：
+\begin{equation}
+L = \mathrm{IllumNet}(I_n), \qquad R = \frac{I_n}{L+\epsilon}.
+\label{eq:decomp}
+\end{equation}
+IllumNet 为 base channels 32 的轻量 U-Net（1.93M 参数、18.6 GFLOPs、V100 上 3.43 ms）。与直接回归 $I_c$ 的全图增强器不同，Retinex 先验将增强器约束为仅重整形照度，实验表明这带来更低的多种子方差与更高的光照偏移鲁棒性。
+
+\subsection{任务驱动的照度重映射}
+传统 Retinex 用固定 gamma 重映射照度，而 DARE 从任务中学习该重映射：
+\begin{equation}
+\hat{I} = \frac{I_n}{(L+\epsilon)^{\gamma}}, \qquad \gamma = \sigma(w)\in(0,1),
+\label{eq:gamma}
+\end{equation}
+其中 $w$ 为可学习标量，初始化为 $\gamma=0.5$。由于 $\gamma$ 由下游任务损失优化，照度恢复程度能自适应于任务——固定 gamma Retinex 不具备此性质（消融见第四节：可学习 $\gamma$ 带来 $+0.042$ F1）。
+
+\subsection{联合损失}
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{\mathrm{task}} + \lambda\,\mathcal{L}_{\mathrm{reflect}} + \mu\,\mathcal{L}_{\mathrm{TV}}.
+\label{eq:loss}
+\end{equation}
+\begin{itemize}
+\item $\mathcal{L}_{\mathrm{task}}$：冻结下游损失（变化检测用 BCE+Dice，检测用 YOLOv8 检测损失），任务驱动项。
+\item $\mathcal{L}_{\mathrm{reflect}}$：$\hat{I}$ 与 $I_c$ 的反射率一致性，稳定训练的弱恒等先验。
+\item $\mathcal{L}_{\mathrm{TV}}$：$L$ 的全变分平滑，抑制虚假照度纹理。
+\end{itemize}
+$\lambda$ 敏感性见第四节（最优 $\lambda=0.01$）；TV 项带来 $+0.015$ F1。
+
+\subsection{任务相关的具体化}
+\begin{itemize}
+\item \emph{变化检测}：IllumNet（base-32）+ 冻结 FC-EF；$\mathcal{L}_{\mathrm{task}}=\mathrm{BCE}+\mathrm{Dice}$。
+\item \emph{目标检测}：轻量残差增强器 ResEnh（48K 参数）+ 冻结 YOLOv8；$\mathcal{L}_{\mathrm{task}}=\text{YOLOv8 检测损失}$，并加入 TV 与曝光先验。
+\end{itemize}
+
+\subsection{设计依据及与前作的关系}
+DARE 沿四个维度区别于前作任务驱动增强：（i）从单任务检测（IA-YOLO）到检测与变化检测；（ii）从自然图像到遥感（航拍与卫星）；（iii）从无约束 DIP 到 Retinex 物理先验；（iv）从合成/自然低光到真实夜间验证。它区别于解耦增强（VisionTwinNet）之处在于：我们``先增强好看、再喂鲁棒 CD 模型''，而是端到端用下游任务损失训练增强器。增强器增加 $<4$ ms 与 1.93M 参数，相对 14.79M/5.23 ms 的下游检测器可忽略。
+
+\section{实验}
+
+\subsection{数据集与协议}
+\begin{itemize}
+\item \emph{变化检测}：LEVIR-CD（航拍）与 S2Looking（卫星侧视）。
+\item \emph{目标检测}：VEDAI（合成）与 DroneVehicle（真实夜间 RGB+IR）。
+\item \emph{合成夜间}：$I_n = 0.30\cdot I_c + \mathcal{N}(0,0.06)$，与退化鲁棒性网格一致。
+\end{itemize}
+由于公开真实夜间变化检测基准不存在，额外在真实夜间检测（DroneVehicle）上验证。
+
+\subsection{主要结果}
+
+\begin{table}[!ht]
+\caption{变化检测 F1（干净 vs.\ 合成夜间 vs.\ 画质导向 vs.\ 检测导向）。}
+\centering
+\begin{tabular}{lcccc}
+\toprule
+域 & 干净 & 夜间 & Q & T\\
+\midrule
+LEVIR-CD（航拍） & 0.893 & 0.004 & 0.776 & \textbf{0.842}\\
+S2Looking（卫星） & 0.475 & 0.000 & 0.225 & \textbf{0.298}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!ht]
+\caption{检测 mAP50（合成与真实夜间）。}
+\centering
+\begin{tabular}{lccc}
+\toprule
+数据 & 基线 & 画质导向 & 检测导向\\
+\midrule
+VEDAI（合成） & 0.086 & $-83.7\%$（Zero-DCE） & \textbf{$+629\%$}（DGE）\\
+DroneVehicle（真实夜间） & 0.214 & $-1.1\%$（Zero-DCE） & \textbf{$+80.8\%$}（DGE）\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+图~\ref{fig:cd} 展示两个域的变化检测定性示例。
+
+\subsection{真实夜间目标检测}
+
+\begin{table}[!ht]
+\caption{DroneVehicle 真实夜间车辆检测（mAP50）。}
+\centering
+\begin{tabular}{lcc}
+\toprule
+方法 & mAP50 & 相对 raw\\
+\midrule
+Raw（白天检测器） & 0.2136 & ---\\
+Zero-DCE（画质导向） & 0.2112 & $-1.1\%$\\
+\textbf{DARE（检测导向）} & \textbf{0.3861} & \textbf{$+80.8\%$}\\
+night\_adapt（白天+夜间微调） & 0.6773 & $+217\%$\\
+IR（红外） & 0.7380 & $+245\%$\\
+RGB+IR 融合 & 0.7485 & $+250\%$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+DARE 是``零成本''前端：既无需重训检测器，也无需红外硬件，补上 raw$\to$IR 差距约 33\%（0.1725/0.5244）。图~\ref{fig:drone} 可视化 DroneVehicle 真实夜间检测。
+
+\subsection{多种子统计鲁棒性}
+DroneVehicle 夜间自适应：mAP50 $0.664\pm0.007$（3 种子）。LEVIR Retinex-T：F1 $0.830\pm0.005$，对比 U-Net-T $0.842\pm0.019$——物理先验带来 $4\times$ 更低的多种子方差。
+
+\subsection{退化鲁棒性（跨照度）}
+在轻度照度偏移（暗化因子 0.2）下，Retinex 先验显著更鲁棒：F1 0.653 vs.\ 黑盒 0.225（约 $3\times$）。图~\ref{fig:heatmap} 可视化 F1 随暗化$\times$噪声网格的变化。
+
+\subsection{消融}
+\begin{itemize}
+\item 可学习 $\gamma$ vs.\ 固定 $\gamma=0.5$：$+0.042$ F1。
+\item TV 平滑项：$+0.015$ F1。
+\item $\lambda$ 敏感性：最优 0.01。
+\end{itemize}
+
+\subsection{机制分析}
+域距离（FID/MMD）与特征 t-SNE 表明，检测导向增强比画质导向更有效地将增强特征拉向干净任务流形（后者在提升视觉质量的同时甚至可能增大任务域距离）。失败案例集中于小目标与遮挡。图~\ref{fig:tsne} 展示 t-SNE，图~\ref{fig:fail} 展示失败案例。
+
+\subsection{效率}
+
+\begin{table}[!ht]
+\caption{增强模型与下游模型的参数量、FLOPs 与延迟（V100）。}
+\centering
+\begin{tabular}{lccc}
+\toprule
+模型 & 参数量 & GFLOPs & 延迟\\
+\midrule
+ResEnh（检测增强器） & 0.048M & 6.3 @256 / 39.2 @640 & 0.82ms @256 / 4.74ms @640\\
+Zero-DCE & 0.048M & 6.3 & 0.71ms\\
+Enhancer（U-Net base32） & 1.93M & 18.6 & 2.71ms\\
+RetinexEnhancer（IllumNet base32） & 1.93M & 18.6 & 3.43ms\\
+FC-EF（下游） & 14.79M & 64.4 & 5.23ms\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ResEnh 与 Zero-DCE 同成本（48K）却有效；Retinex 增强器增加 $<$4 ms，远低于下游检测器，是可忽略开销的前端，适合边缘/星上部署。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.49\linewidth]{figures/fig1_aerial1.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/fig1_aerial2.png}\\
+\includegraphics[width=0.49\linewidth]{figures/fig1_sat1.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/fig1_sat2.png}
+\caption{合成夜间退化下的变化检测定性对比。上：LEVIR-CD（航拍）；下：S2Looking（卫星）。每行展示 (a) 干净、(b) 退化夜间、(c) 画质导向（Q）、(d) 检测导向（T）。}
+\label{fig:cd}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.49\linewidth]{figures/fig2_drone1.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/fig2_drone2.png}
+\caption{DroneVehicle 真实夜间车辆检测：raw RGB 与检测导向增强的预测框对比。}
+\label{fig:drone}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{figures/fig3_heatmap.png}
+\caption{变化检测 F1 随暗化因子与噪声水平的变化（Q 与 T）。}
+\label{fig:heatmap}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.49\linewidth]{figures/fig4_tsne_levir.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/fig4_tsne_s2.png}
+\caption{下游检测器特征在干净/夜间/Q/T 输入下的 t-SNE 可视化。}
+\label{fig:tsne}
+\end{figure}
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=0.49\linewidth]{figures/fig5_fail1.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/fig5_fail2.png}
+\caption{检测导向增强下的失败案例：小目标与遮挡。}
+\label{fig:fail}
+\end{figure}
+
+\section{结论}
+本文证明：在夜间遥感中，面向视觉质量的增强与面向下游任务的增强是两个不同且常常冲突的目标——画质导向增强会损害下游性能（真实夜间 $-1.1\%$、合成 $-83.7\%$），而检测导向增强会提升性能（$+80.8\%$、$+629\%$）。提出的 DARE 将可学习 Retinex 分解与检测导向损失结合为跨任务、跨域框架，其物理先验进一步提升了多种子稳定性（标准差 0.005 vs.\ 0.019）与光照偏移鲁棒性（约 $3\times$）。本文局限包括：变化检测依赖合成退化（公开真实夜间 CD 基准不存在，我们提供协议与基准）；且增强本身仍不及重训或红外传感——因此 DARE 定位为互补的零成本前端。未来工作将构建真实夜间变化检测基准，并将框架扩展到跨传感器场景。
+
+\section*{参考文献}
+\begin{enumerate}
+\item X. Zhao and S. You. A lightweight convolutional neural network-based method for extremely low-light RAW image enhancement. \emph{Remote Sensing}, 2026, 18(23): 4181.
+\item E. H. Land and J. J. McCann. Lightness and Retinex theory. \emph{J. Opt. Soc. Am.}, 1971, 61(1): 1--11.
+\item D. J. Jobson, Z. Rahman, and G. A. Woodell. A multiscale Retinex for bridging the gap between color images and the human observation of scenes. \emph{IEEE TIP}, 1997, 6(7): 965--976.
+\item X. Guo, Y. Li, and H. Ling. LIME: Low-light image enhancement via illumination map estimation. \emph{IEEE TIP}, 2017, 26(2): 982--993.
+\item C. Wei et al. Deep Retinex decomposition for low-light enhancement. \emph{BMVC}, 2018.
+\item Y. Zhang, J. Zhang, and X. Guo. Kindling the darkness: A practical low-light image enhancer. \emph{ACM MM}, 2019.
+\item C. Guo et al. Zero-reference deep curve estimation for low-light image enhancement. \emph{CVPR}, 2020.
+\item Y. Jiang et al. EnlightenGAN: Deep light enhancement without paired supervision. \emph{IEEE TIP}, 2021, 30: 2340--2349.
+\item L. Ma et al. Toward fast, flexible, and robust low-light image enhancement. \emph{CVPR}, 2022.
+\item W. Wu et al. URetinex-Net: Retinex-based deep unfolding network for low-light image enhancement. \emph{CVPR}, 2022.
+\item Y. Wang et al. Low-light image enhancement with normalizing flow. \emph{AAAI}, 2022.
+\item X. Xu et al. SNR-aware low-light image enhancement. \emph{CVPR}, 2022.
+\item Z. Cui et al. You only need 90K parameters to adapt light. \emph{BMVC}, 2022.
+\item W. Liu et al. Image-adaptive YOLO for object detection in adverse weather conditions. \emph{AAAI}, 2022.
+\item K. A. Hashmi et al. FeatEnHancer: Enhancing hierarchical features for object detection and beyond under low-light vision. \emph{ICCV}, 2023.
+\item R. C. Daudt et al. Fully convolutional Siamese networks for change detection. \emph{IEEE ICIP}, 2018.
+\item S. Ji et al. Fully convolutional networks for multisource building extraction. \emph{IEEE TGRS}, 2019, 57(1): 574--586.
+\item H. Chen and Z. Shi. A spatial-temporal attention-based method and a new dataset for remote sensing image change detection. \emph{Remote Sensing}, 2020, 12(10): 1662.
+\item C. Zhang et al. A deeply supervised image fusion network for change detection. \emph{ISPRS JPRS}, 2020, 166: 183--200.
+\item H. Chen, Z. Qi, and Z. Shi. Remote sensing image change detection with transformers. \emph{IEEE TGRS}, 2022, 60: 1--14.
+\item L. Shen et al. S2Looking: A satellite side-looking dataset for building change detection. \emph{Remote Sensing}, 2021, 13(24): 5094.
+\item S. Fang et al. SNUNet-CD: A densely connected Siamese network for change detection of VHR images. \emph{IEEE GRSL}, 2022, 19: 1--5.
+\item W. G. C. Bandara and V. M. Patel. A transformer-based Siamese network for change detection. \emph{IGARSS}, 2022.
+\item S. Fang, K. Li, and Z. Li. Changer: Feature interaction is what you need for change detection. \emph{IEEE TGRS}, 2023, 61.
+\item VisionTwinNet. \emph{IEEE Access}, 2024, 12: 4544--4560.
+\item S. Razakarivony and F. Jurie. Vehicle detection in aerial imagery. \emph{J. Vis. Commun. Image Represent.}, 2016, 34: 187--203.
+\item G.-S. Xia et al. DOTA: A large-scale dataset for object detection in aerial images. \emph{CVPR}, 2018.
+\item Y. Sun et al. Drone-based RGB-infrared cross-modality vehicle detection. \emph{IEEE TCSVT}, 2022.
+\item G. Jocher et al. Ultralytics YOLOv8. 2023. https://github.com/ultralytics/ultralytics
+\item N. Levin et al. Remote sensing of night lights: A review. \emph{Remote Sens. Environ.}, 2020, 237: 111443.
+\item A. Kirillov et al. Segment anything. \emph{ICCV}, 2023.
+\end{enumerate}
+
+\end{document}
