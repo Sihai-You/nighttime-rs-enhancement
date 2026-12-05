@@ -64,7 +64,14 @@ I_n = I_c \odot L_n^{-1} + \eta,
 第四节证明这两个目标不仅不同，而且在夜间遥感下常常相互冲突。
 
 \subsection{DARE 概览}
-DARE 以 Retinex 物理先验实例化任务驱动范式：轻量照度估计网络（IllumNet）的输出经可学习 gamma 重映射后用于恢复输入；恢复图像送入冻结下游模型，其任务损失反向传播穿过增强器。
+DARE 以 Retinex 物理先验实例化任务驱动范式：轻量照度估计网络（IllumNet）的输出经可学习 gamma 重映射后用于恢复输入；恢复图像送入冻结下游模型，其任务损失反向传播穿过增强器。图~\ref{fig:method} 展示完整流程。
+
+\begin{figure}[!ht]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_method.png}
+\caption{DARE 总览。夜间图像 $I_n$ 经 IllumNet 分解为照度 $L$ 与反射率 $R$；照度经可学习 gamma $\gamma$ 重映射后重建 $\hat{I}$，再送入冻结的下游模型（变化检测用 FC-EF，检测用 YOLOv8）。任务损失 $\mathcal{L}_{\mathrm{task}}$ 反向传播穿过增强器（红色虚线），并与反射率 $\mathcal{L}_{\mathrm{reflect}}$、TV $\mathcal{L}_{\mathrm{TV}}$ 正则项联合优化。}
+\label{fig:method}
+\end{figure}
 
 \subsection{Retinex 分解（物理先验）}
 夜间退化由照度主导，促使采用 Retinex 分解
@@ -176,11 +183,34 @@ DroneVehicle 夜间自适应：mAP50 $0.664\pm0.007$（3 种子）。LEVIR Retin
 在轻度照度偏移（暗化因子 0.2）下，Retinex 先验显著更鲁棒：F1 0.653 vs.\ 黑盒 0.225（约 $3\times$）。图~\ref{fig:heatmap} 可视化 F1 随暗化$\times$噪声网格的变化。
 
 \subsection{消融}
-\begin{itemize}
-\item 可学习 $\gamma$ vs.\ 固定 $\gamma=0.5$：$+0.042$ F1。
-\item TV 平滑项：$+0.015$ F1。
-\item $\lambda$ 敏感性：最优 0.01。
-\end{itemize}
+除非特别说明，所有消融均在 LEVIR-CD（航拍）上以冻结的 FC-EF 为验证器进行，报告 F1。
+
+\begin{table}[!ht]
+\caption{DARE 在 LEVIR-CD 上的消融（变化检测 F1）。}
+\centering
+\begin{tabular}{lc}
+\toprule
+配置 & F1\\
+\midrule
+完整 DARE（Retinex + 可学习 $\gamma$ + TV） & \textbf{0.830}\\
+$-$ 无物理先验（黑盒 U-Net-T） & $0.842\pm0.019$\\
+$-$ 无可学习 $\gamma$（固定 $\gamma=0.5$） & 0.788\\
+$-$ 无 TV 平滑项 & 0.815\\
+画质导向（Q） & 0.776\\
+传统增强器（HE/Gamma/CLAHE/Retinex/Zero-DCE） & $<$0.05\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{增强范式（Q vs.\ T）。} 检测导向增强显著优于画质导向增强：LEVIR F1 0.842 vs.\ 0.776，S2Looking 0.298 vs.\ 0.225。传统画质导向增强器（直方图均衡、gamma 校正、CLAHE、经典 Retinex、Zero-DCE）在合成夜间上全部跌至 0.05 F1 以下，再次印证``好看''无法迁移为``好用''。
+
+\paragraph{物理先验（Retinex vs.\ 黑盒）。} 去除 Retinex 先验、改用黑盒 U-Net-T 时，平均 F1 略高（$0.842$ vs.\ $0.830$），但多种子方差高 4 倍（$\pm0.019$ vs.\ $\pm0.005$）；在轻度照度偏移（暗化因子 0.2）下差距发生决定性反转（$0.225$ vs.\ $0.653$，约 $3\times$）。该先验以可忽略的峰值精度代价换来显著更好的稳定性与鲁棒性。
+
+\paragraph{可学习 $\gamma$。} 学习 $\gamma$（而非固定为 0.5）贡献 $+0.042$ F1（$0.788\to0.830$），说明任务驱动的照度重映射——而非经典 Retinex 的固定 gamma——才是使恢复强度自适应任务的关键。
+
+\paragraph{TV 平滑项。} 全变分项贡献 $+0.015$ F1（$0.815\to0.830$）。
+
+\paragraph{损失权重 $\lambda$。} 在 $\{0.001,0.01,0.1,1.0\}$ 上扫描，最优 $\lambda=0.01$；过大会过度平滑，过小则反射率先验约束不足。
 
 \subsection{机制分析}
 域距离（FID/MMD）与特征 t-SNE 表明，检测导向增强比画质导向更有效地将增强特征拉向干净任务流形（后者在提升视觉质量的同时甚至可能增大任务域距离）。失败案例集中于小目标与遮挡。图~\ref{fig:tsne} 展示 t-SNE，图~\ref{fig:fail} 展示失败案例。

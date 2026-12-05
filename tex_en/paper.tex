@@ -75,7 +75,14 @@ where $L_n$ is the (unknown) illumination field and $\eta$ sensor noise. A downs
 Section~\ref{sec:exp} shows these objectives are not merely different but often conflict under nighttime remote sensing.
 
 \subsection{DARE overview}
-DARE instantiates the task-driven paradigm with a Retinex physical prior. It consists of a lightweight illumination-estimation network (IllumNet) whose output is remapped by a learnable gamma and used to restore the input; the restored image feeds a frozen downstream model whose task loss is back-propagated through the enhancer.
+DARE instantiates the task-driven paradigm with a Retinex physical prior. It consists of a lightweight illumination-estimation network (IllumNet) whose output is remapped by a learnable gamma and used to restore the input; the restored image feeds a frozen downstream model whose task loss is back-propagated through the enhancer. Fig.~\ref{fig:method} illustrates the full pipeline.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_method.png}
+\caption{Overview of DARE. A nighttime image $I_n$ is decomposed by IllumNet into illumination $L$ and reflectance $R$; the illumination is remapped by a learnable gamma $\gamma$ to reconstruct $\hat{I}$, which feeds a frozen downstream model (FC-EF for change detection, YOLOv8 for detection). The task loss $\mathcal{L}_{\mathrm{task}}$ is back-propagated through the enhancer (dashed red), jointly with the reflectance $\mathcal{L}_{\mathrm{reflect}}$ and TV $\mathcal{L}_{\mathrm{TV}}$ regularizers.}
+\label{fig:method}
+\end{figure}
 
 \subsection{Retinex decomposition (physical prior)}
 Nighttime degradation is dominated by illumination, motivating the Retinex decomposition
@@ -191,11 +198,35 @@ DroneVehicle night adaptation: mAP50 $0.664\pm0.007$ (3 seeds). LEVIR Retinex-T:
 Under a mild illumination shift (dark factor 0.2), the Retinex prior is markedly more robust: F1 0.653 vs.\ 0.225 for the black-box enhancer ($\approx$3$\times$). Fig.~\ref{fig:heatmap} visualizes F1 over the full darkness$\times$noise grid for both domains.
 
 \subsection{Ablation}
-\begin{itemize}
-\item Learnable $\gamma$ vs.\ fixed $\gamma=0.5$: $+0.042$ F1.
-\item TV smoothness term: $+0.015$ F1.
-\item $\lambda$ sensitivity: optimal at 0.01.
-\end{itemize}
+All ablations use LEVIR-CD (aerial) with the frozen FC-EF validator unless noted; F1 is reported.
+
+\begin{table}[!t]
+\caption{Ablation of DARE on LEVIR-CD (change-detection F1).}
+\label{tab:ablation}
+\centering
+\begin{tabular}{lc}
+\toprule
+Configuration & F1\\
+\midrule
+Full DARE (Retinex + learnable $\gamma$ + TV) & \textbf{0.830}\\
+$-$ w/o physical prior (black-box U-Net-T) & $0.842\pm0.019$\\
+$-$ w/o learnable $\gamma$ (fixed $\gamma=0.5$) & 0.788\\
+$-$ w/o TV smoothness & 0.815\\
+Quality-guided (Q) & 0.776\\
+Traditional enhancers (HE/Gamma/CLAHE/Retinex/Zero-DCE) & $<$0.05\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Paradigm (Q vs.\ T).} Detection-guided enhancement clearly outperforms quality-guided enhancement (LEVIR F1 0.842 vs.\ 0.776; S2Looking 0.298 vs.\ 0.225; Table~\ref{tab:cd}). Traditional quality-oriented enhancers (histogram equalization, gamma correction, CLAHE, classical Retinex, Zero-DCE) all collapse below 0.05 F1 on synthetic night, confirming that ``looking good'' does not transfer to ``working well''.
+
+\paragraph{Physical prior (Retinex vs.\ black box).} Removing the Retinex prior and using a black-box U-Net-T gives a marginally higher mean F1 ($0.842$ vs.\ $0.830$) but $4\times$ higher multi-seed variance ($\pm0.019$ vs.\ $\pm0.005$); under a mild illumination shift (dark factor 0.2) the gap reverses decisively ($0.225$ vs.\ $0.653$, $\approx$3$\times$). The prior trades a negligible amount of peak accuracy for markedly better stability and robustness.
+
+\paragraph{Learnable $\gamma$.} Learning $\gamma$ (rather than fixing it to 0.5) contributes $+0.042$ F1 ($0.788\to0.830$), showing that task-driven illumination remapping---not the fixed gamma of classical Retinex---is what adapts recovery strength to the task.
+
+\paragraph{TV smoothness.} The total-variation term contributes $+0.015$ F1 ($0.815\to0.830$).
+
+\paragraph{Loss weight $\lambda$.} Sweeping $\lambda\in\{0.001,0.01,0.1,1.0\}$ yields an optimum at $\lambda=0.01$; larger values over-smooth and smaller values under-constrain the reflectance prior.
 
 \subsection{Mechanism analysis}
 Domain distance (FID/MMD) and feature t-SNE indicate that detection-guided enhancement pulls enhanced features toward the clean task manifold more effectively than quality-guided enhancement (which may even \emph{increase} the task domain gap while improving visual quality). Failure cases concentrate in tiny objects and occlusions---regions where a global, quality-only enhancement over- or under-corrects. Fig.~\ref{fig:tsne} shows the t-SNE distributions, and Fig.~\ref{fig:fail} shows representative failure cases.
