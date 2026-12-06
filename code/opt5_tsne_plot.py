@@ -26,12 +26,12 @@ def plot_one(json_path, out_png, domain):
 
     fig, ax = plt.subplots(figsize=(3.6, 3.1))
     for lab in ["clean", "low", "enh_q", "enh_t"]:
-        ax.scatter(pts[lab][:, 0], pts[lab][:, 1], s=18, c=COLORS[lab],
+        ax.scatter(pts[lab][:, 0], pts[lab][:, 1], s=12, c=COLORS[lab],
                    label=LABELS[lab], alpha=0.75, edgecolors='none')
     ax.set_xticks([])
     ax.set_yticks([])
-    ax.legend(fontsize=11, loc='best', markerscale=1.2, framealpha=0.9)
-    ax.set_title(f"{DOMAIN[domain]}: detector-feature t-SNE", fontsize=12)
+    ax.legend(fontsize=7.5, loc='best', markerscale=1.1, framealpha=0.9)
+    ax.set_title(f"{DOMAIN[domain]}", fontsize=9)
     plt.tight_layout()
     plt.savefig(out_png, dpi=300, bbox_inches="tight", facecolor="white")
     plt.close(fig)

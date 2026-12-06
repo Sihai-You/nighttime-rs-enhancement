@@ -37,20 +37,20 @@ def main():
             ax = axes[di, ci]
             im = ax.imshow(mat, cmap="viridis", vmin=0, vmax=1, aspect="auto")
             ax.set_xticks(range(len(NOISE_GRID)))
-            ax.set_xticklabels([f"{n:.2f}" for n in NOISE_GRID], fontsize=11)
+            ax.set_xticklabels([f"{n:.2f}" for n in NOISE_GRID], fontsize=8)
             ax.set_yticks(range(len(DARK_GRID)))
-            ax.set_yticklabels([f"{d:.2f}" for d in DARK_GRID], fontsize=11)
-            ax.set_xlabel("NOISE ($\\sigma$)", fontsize=11)
-            ax.set_ylabel("DARK factor", fontsize=11)
+            ax.set_yticklabels([f"{d:.2f}" for d in DARK_GRID], fontsize=8)
+            ax.set_xlabel("NOISE ($\\sigma$)", fontsize=8.5)
+            ax.set_ylabel("DARK factor", fontsize=8.5)
             for ri in range(len(DARK_GRID)):
                 for ci2 in range(len(NOISE_GRID)):
-                    ax.text(ci2, ri, f"{mat[ri, ci2]:.3f}", ha="center",
-                            va="center", fontsize=11, fontweight='bold',
+                    ax.text(ci2, ri, f"{mat[ri, ci2]:.2f}", ha="center",
+                            va="center", fontsize=7.5,
                             color="white" if mat[ri, ci2] < 0.5 else "black")
-            ax.set_title(f"{DOMAIN_TITLE[domain]} — {title}", fontsize=12)
+            ax.set_title(f"{DOMAIN_TITLE[domain]} — {title}", fontsize=9)
             cb = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-            cb.ax.tick_params(labelsize=10)
-    plt.suptitle("F1 across degradation grid (DARK × NOISE)", fontsize=14)
+            cb.ax.tick_params(labelsize=8)
+    plt.suptitle("F1 across degradation grid (DARK × NOISE)", fontsize=10)
     plt.tight_layout(rect=[0, 0, 1, 0.96])
     out = os.path.join(args.out, "degradation_heatmap.png")
     plt.savefig(out, dpi=300, bbox_inches="tight", facecolor="white")
