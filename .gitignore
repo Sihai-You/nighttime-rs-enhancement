@@ -13,5 +13,15 @@ results/*/train_low/
 results/*/variants/
 results/*/eval/
 
+# LaTeX 编译产物
+*.aux
+*.out
+*.toc
+*.bbl
+*.blg
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
 # 系统文件
 .DS_Store
