@@ -10,7 +10,7 @@
 
 \begin{document}
 
-\title{Detection-Guided Retinex Enhancement for Nighttime Remote Sensing Detection and Change Detection}
+\title{Detection-Aware Retinex Enhancement for Nighttime Remote Sensing Object Detection and Change Detection}
 
 \author{Author~One~\IEEEmembership{},
         Author~Two~\IEEEmembership{}% <- fill in names/affiliations
@@ -19,11 +19,11 @@
 \maketitle
 
 \begin{abstract}
-Nighttime optical remote sensing suffers severe radiometric degradation that collapses the performance of models trained on daytime imagery. A natural remedy is to ``enhance then detect''; however, this paper shows that \emph{enhancing for visual quality} (``looking good'') and \emph{enhancing for the downstream task} (``working well'') are distinct and often conflicting goals under nighttime remote sensing. On real nighttime drone imagery (DroneVehicle), a quality-oriented enhancer (Zero-DCE) \emph{lowers} vehicle detection mAP50 from 0.214 to 0.211 ($-1.1\%$), whereas a detection-guided enhancer raises it to 0.386 ($+80.8\%$). The same inversion holds on synthetic low light: detection-guided enhancement improves $+629\%$ on VEDAI while Zero-DCE drops $-83.7\%$; on LEVIR-CD change detection the task-driven enhancer reaches F1 0.830 vs.\ 0.223 for the quality-driven one---a $3.7\times$ gap that widens to $17.8\times$ on S2Looking. We therefore propose \textbf{DARE} (\textbf{D}etection-\textbf{A}ware \textbf{R}etinex \textbf{E}nhancement), which couples a learnable Retinex decomposition with a detection-guided loss, training the enhancer by back-propagating the frozen downstream task loss. DARE further injects a physical illumination prior that empirically improves multi-seed stability (std 0.005 vs.\ 0.019) and illumination-shift robustness ($\approx$3$\times$ F1 under mild shift). Experiments span \emph{two tasks} (detection and change detection), \emph{two imaging domains} (aerial and satellite), and \emph{real nighttime} data, showing that task-driven enhancement is necessary---not optional---for nighttime remote sensing, and that the physical prior yields concrete robustness gains.
+Nighttime optical remote sensing suffers severe radiometric degradation that collapses the performance of models trained on daytime imagery. A natural remedy is to ``enhance then detect''; however, this paper shows that \emph{enhancing for visual quality} (``looking good'') and \emph{enhancing for the downstream task} (``working well'') are distinct and often conflicting goals under nighttime remote sensing. On real nighttime drone imagery (DroneVehicle), a quality-oriented enhancer (Zero-DCE) \emph{lowers} vehicle detection mAP50 from 0.214 to 0.211 ($-1.1\%$), whereas a detection-aware enhancer raises it to 0.386 ($+80.8\%$). The same inversion holds on synthetic low light: detection-aware enhancement improves $+629\%$ on VEDAI while Zero-DCE drops $-83.7\%$; on LEVIR-CD change detection the detection-aware enhancer reaches F1 0.830 vs.\ 0.223 for the quality-driven one---a $3.7\times$ gap that widens to $17.8\times$ on S2Looking. We therefore propose \textbf{DARE} (\textbf{D}etection-\textbf{A}ware \textbf{R}etinex \textbf{E}nhancement), which couples a learnable Retinex decomposition with a detection-aware loss, training the enhancer by back-propagating the frozen downstream task loss. DARE further injects a physical illumination prior that empirically improves multi-seed stability (std 0.005 vs.\ 0.019) and illumination-shift robustness ($\approx$3$\times$ F1 under mild shift). Experiments span \emph{two tasks} (detection and change detection), \emph{two imaging domains} (aerial and satellite), and \emph{real nighttime} data, showing that task-driven enhancement is necessary---not optional---for nighttime remote sensing, and that the physical prior yields concrete robustness gains.
 \end{abstract}
 
 \begin{IEEEkeywords}
-nighttime remote sensing; low-light enhancement; change detection; object detection; detection-guided enhancement; Retinex decomposition
+nighttime remote sensing; low-light enhancement; change detection; object detection; detection-aware enhancement; Retinex decomposition
 \end{IEEEkeywords}
 
 \section{Introduction}
@@ -31,14 +31,14 @@ nighttime remote sensing; low-light enhancement; change detection; object detect
 
 A widespread remedy is to \emph{enhance the image first, then run the downstream model}. The enhancement literature, however, has optimized the \emph{image}, not the \emph{task}: from classical Retinex~\cite{land,msr,lime} to deep Retinex decompositions~\cite{retinexnet,kind,retinexformer}, zero-reference curves~\cite{zerodce}, generative and diffusion-based recovery~\cite{enlightengan,gsad}, and prompt-guided or state-space variants~\cite{cliplut,retinexmamba}, the objective is uniformly reconstruction, perceptual similarity, or PSNR/SSIM---all aimed at making the image ``look better'' without consulting the downstream model. A smaller line of work couples enhancement to the task~\cite{iayolo,featenhancer}, but only for natural-image detection. The central claim of this paper is that under nighttime remote sensing these two objectives---\emph{``looking good'' and ``working well''}---are not merely distinct but often conflict.
 
-We provide direct evidence. On real nighttime drone imagery, an enhancer that visibly brightens the image (Zero-DCE~\cite{zerodce}) \emph{reduces} detection mAP50 from 0.214 to 0.211 ($-1.1\%$), while an enhancer trained with a frozen detector loss lifts it to 0.386 ($+80.8\%$). The same inversion appears under synthetic degradation: detection-guided enhancement improves $+629\%$ on VEDAI while Zero-DCE drops $-83.7\%$; on LEVIR-CD change detection the task-driven enhancer (F1 0.830) beats the quality-driven one (0.223) by $3.7\times$. These results directly contradict the implicit assumption of the ``enhance-for-quality then detect'' paradigm~\cite{visiontwinnet}, which treats a brighter image as a better input to the downstream model.
+We provide direct evidence. On real nighttime drone imagery, an enhancer that visibly brightens the image (Zero-DCE~\cite{zerodce}) \emph{reduces} detection mAP50 from 0.214 to 0.211 ($-1.1\%$), while an enhancer trained with a frozen detector loss lifts it to 0.386 ($+80.8\%$). The same inversion appears under synthetic degradation: detection-aware enhancement improves $+629\%$ on VEDAI while Zero-DCE drops $-83.7\%$; on LEVIR-CD change detection the task-driven enhancer (F1 0.830) beats the quality-driven one (0.223) by $3.7\times$. These results directly contradict the implicit assumption of the ``enhance-for-quality then detect'' paradigm~\cite{visiontwinnet}, which treats a brighter image as a better input to the downstream model.
 
-To make ``working well'' concrete, we propose \textbf{DARE} (Detection-Aware Retinex Enhancement), which combines (i) a \emph{learnable Retinex decomposition} separating illumination from reflectance---a physical prior suited to illumination-dominated nighttime degradation---and (ii) a \emph{detection-guided loss} that freezes the downstream model and back-propagates its task loss through the enhancer. A learnable task-driven illumination remapping replaces the hand-tuned gamma of classical Retinex. We show the physical prior is not decorative: it yields substantially lower multi-seed variance (std 0.005 vs.\ 0.019) and markedly higher robustness when the illumination shift departs from the training point ($\approx$3$\times$ F1).
+To make ``working well'' concrete, we propose \textbf{DARE} (Detection-Aware Retinex Enhancement), which combines (i) a \emph{learnable Retinex decomposition} separating illumination from reflectance---a physical prior suited to illumination-dominated nighttime degradation---and (ii) a \emph{detection-aware loss} that freezes the downstream model and back-propagates its task loss through the enhancer. A learnable task-driven illumination remapping replaces the hand-tuned gamma of classical Retinex. We show the physical prior is not decorative: it yields substantially lower multi-seed variance (std 0.005 vs.\ 0.019) and markedly higher robustness when the illumination shift departs from the training point ($\approx$3$\times$ F1).
 
 Our contributions are threefold:
 \begin{enumerate}
-\item A \emph{cross-task, cross-domain} detection-guided enhancement framework (DARE) that, under a unified task-driven objective, covers both object detection and change detection, aerial and satellite imagery.
-\item We reveal and quantify the \emph{``looking good $\neq$ working well''} phenomenon: quality-oriented enhancement hurts downstream tasks on real-night ($-1.1\%$) and synthetic ($-83.7\%$) data, whereas detection-guided enhancement consistently helps ($+80.8\%$ and $+629\%$); on change detection the inversion is a $3.7\times$--$17.8\times$ gap (LEVIR $0.223\to0.830$; S2Looking $0.014\to0.249$).
+\item A \emph{cross-task, cross-domain} detection-aware enhancement framework (DARE) that, under a unified task-driven objective, covers both object detection and change detection, aerial and satellite imagery.
+\item We reveal and quantify the \emph{``looking good $\neq$ working well''} phenomenon: quality-oriented enhancement hurts downstream tasks on real-night ($-1.1\%$) and synthetic ($-83.7\%$) data, whereas detection-aware enhancement consistently helps ($+80.8\%$ and $+629\%$); on change detection the inversion is a $3.7\times$--$17.8\times$ gap (LEVIR $0.223\to0.830$; S2Looking $0.014\to0.249$).
 \item We show that the \emph{Retinex physical prior improves robustness without sacrificing accuracy}---it matches a black-box enhancer on mean F1 ($0.830$ vs.\ $0.838$) while cutting multi-seed variance $4\times$ (std $0.005$ vs.\ $0.019$) and lifting illumination-shift tolerance $\approx$3$\times$---validated through complete ablations, mechanism, and efficiency analyses across two tasks, two domains, and real-night data.
 \end{enumerate}
 
@@ -57,7 +57,7 @@ Low-light enhancement has been studied from classical Retinex theory~\cite{land,
 A smaller line of work couples enhancement directly to a downstream objective. IA-YOLO~\cite{iayolo} inserts a differentiable image-processing module (DIP) with learnable pixel-wise filters and gamma curves, then trains it jointly with a YOLO detection loss, showing that downstream supervision can steer enhancement for \emph{object detection} in \emph{natural} low-light and adverse-weather images. FeatEnHancer~\cite{featenhancer} instead enhances intermediate detector features rather than pixels, again for natural-image detection. Both share our premise---``enhance for the task''---but neither addresses remote sensing, dense pixel-wise change detection, or real nighttime data. DARE generalizes the task-driven idea along four axes: (i) from a \emph{single} detection task to detection \emph{and} change detection; (ii) from natural images to \emph{remote sensing} (aerial and satellite), whose radiometric calibration, spatial scale, and geometry differ substantially; (iii) from a physics-free DIP to a \emph{Retinex physical prior}, which we show buys concrete robustness rather than being decorative; and (iv) from synthetic/natural low light to \emph{real-night} validation on DroneVehicle.
 
 \subsection{Enhancement for nighttime change detection}
-VisionTwinNet~\cite{visiontwinnet} is the closest prior work: it proposes a two-stage \emph{decoupled} strategy in which a Gated EnhanceClearNet performs Retinex-inspired quality enhancement---its illumination-assessment and clear-encoding branches are supervised by reconstruction ($\mathcal{L}_{\mathrm{rec}}^{H},\mathcal{L}_{\mathrm{rec}}^{L}$) and consistency ($\mathcal{L}_{\mathrm{equal}}^{R},\mathcal{L}_{\mathrm{mutual}}^{H}$) losses that explicitly aim to ``elevate visual quality and improve realism''---followed by an \emph{independently} trained light-robust CD transformer. DARE differs fundamentally at the paradigm level: we do not ``enhance for looks and then feed a robust CD model''; we \emph{train the enhancer directly with the downstream task loss}, with the Retinex decomposition acting as a physical prior rather than a quality target. The consequence is decisive---quality-oriented enhancement (the VisionTwinNet paradigm) \emph{hurts} downstream tasks on real-night ($-1.1\%$) and synthetic ($-83.7\%$) data, while detection-guided enhancement helps ($+80.8\%$/$+629\%$). Moreover, VisionTwinNet validates only on synthetic/natural low-light CD benchmarks (LEVIR-CD~\cite{levir}, WHU-CD~\cite{whu}, DSIFN~\cite{dsifn}), whereas we additionally evaluate on real nighttime imagery (DroneVehicle) and a purpose-built real-night CD benchmark (SDGSAT-1 Night-CDP).
+VisionTwinNet~\cite{visiontwinnet} is the closest prior work: it proposes a two-stage \emph{decoupled} strategy in which a Gated EnhanceClearNet performs Retinex-inspired quality enhancement---its illumination-assessment and clear-encoding branches are supervised by reconstruction ($\mathcal{L}_{\mathrm{rec}}^{H},\mathcal{L}_{\mathrm{rec}}^{L}$) and consistency ($\mathcal{L}_{\mathrm{equal}}^{R},\mathcal{L}_{\mathrm{mutual}}^{H}$) losses that explicitly aim to ``elevate visual quality and improve realism''---followed by an \emph{independently} trained light-robust CD transformer. DARE differs fundamentally at the paradigm level: we do not ``enhance for looks and then feed a robust CD model''; we \emph{train the enhancer directly with the downstream task loss}, with the Retinex decomposition acting as a physical prior rather than a quality target. The consequence is decisive---quality-oriented enhancement (the VisionTwinNet paradigm) \emph{hurts} downstream tasks on real-night ($-1.1\%$) and synthetic ($-83.7\%$) data, while detection-aware enhancement helps ($+80.8\%$/$+629\%$). Moreover, VisionTwinNet validates only on synthetic/natural low-light CD benchmarks (LEVIR-CD~\cite{levir}, WHU-CD~\cite{whu}, DSIFN~\cite{dsifn}), whereas we additionally evaluate on real nighttime imagery (DroneVehicle) and a purpose-built real-night CD benchmark (SDGSAT-1 Night-CDP).
 
 \subsection{Change-detection backbones}
 We adopt FC-EF (early-fusion U-Net)~\cite{fcef} as the shared frozen CD validator and YOLOv8~\cite{yolov8} as the detection validator, keeping the downstream models frozen so that any performance change is attributable to enhancement alone. To test cross-backbone transfer, we additionally probe representative state-of-the-art backbones spanning the architectural spectrum---SNUNet-CD~\cite{snunet}, BIT~\cite{bit}, ChangeFormer~\cite{changeformer}, Changer~\cite{changer}, and the Mamba-based ChangeMamba~\cite{changemamba} (built on the VMamba backbone~\cite{vmamba})---as downstream models in Sec.~\ref{sec:exp}. On the detection side, the field has likewise diversified from YOLO series to real-time end-to-end transformers~\cite{rtdetr}, open-vocabulary detectors~\cite{groundingdino}, and programmable-gradient detectors~\cite{yolov9,yolov10}; we keep YOLOv8 as the fixed validator so that all downstream variations remain a controlled, frozen reference.
@@ -198,7 +198,7 @@ Throughout, the downstream models are trained on clean/daytime data only and \em
 \subsection{Main results}
 
 \begin{table}[!t]
-\caption{Change-detection F1 (clean vs.\ synthetic night vs.\ quality-guided vs.\ detection-guided).}
+\caption{Change-detection F1 (clean vs.\ synthetic night vs.\ quality-guided vs.\ detection-aware).}
 \label{tab:cd}
 \centering
 \begin{tabular}{lcccc}
@@ -218,10 +218,10 @@ S2Looking (satellite) & 0.475 & 0.000 & 0.014 & \textbf{0.249}\\
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{lccc}
 \toprule
-Data & Baseline & Quality-driven & Detection-driven\\
+Data & Baseline & Quality-driven & Detection-aware\\
 \midrule
-VEDAI (synthetic) & 0.086 & $-83.7\%$ (Zero-DCE) & \textbf{$+629\%$} (DGE)\\
-DroneVehicle (real night) & 0.214 & $-1.1\%$ (Zero-DCE) & \textbf{$+80.8\%$} (DGE)\\
+VEDAI (synthetic) & 0.086 & $-83.7\%$ (Zero-DCE) & \textbf{$+629\%$} (detection-aware)\\
+DroneVehicle (real night) & 0.214 & $-1.1\%$ (Zero-DCE) & \textbf{$+80.8\%$} (detection-aware)\\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -242,9 +242,9 @@ ChangerEx (r18) & 0.914 & 0.024 & \textbf{0.669}\\
 \end{tabular}
 \end{table}
 
-\paragraph{Change detection (Table~\ref{tab:cd}).} On both domains, night degradation collapses the frozen FC-EF validator---F1 falls from 0.893 to 0.004 on LEVIR-CD and from 0.475 to 0.000 on S2Looking, i.e., the model effectively predicts an empty change map. Enhancement recovers a large fraction of the daytime performance, but the \emph{kind} of supervision is decisive: detection-guided enhancement reaches F1 0.830 on LEVIR-CD and 0.249 on S2Looking, whereas quality-guided enhancement is stuck at 0.223 and 0.014---gaps of $3.7\times$ and $17.8\times$, respectively. The larger gap on S2Looking is expected: the satellite task is harder even in daytime (clean F1 0.475), and its sparser, noisier texture leaves less signal for a reconstruction-only objective to exploit, whereas the task loss directly targets the change predictions that matter.
+\paragraph{Change detection (Table~\ref{tab:cd}).} On both domains, night degradation collapses the frozen FC-EF validator---F1 falls from 0.893 to 0.004 on LEVIR-CD and from 0.475 to 0.000 on S2Looking, i.e., the model effectively predicts an empty change map. Enhancement recovers a large fraction of the daytime performance, but the \emph{kind} of supervision is decisive: detection-aware enhancement reaches F1 0.830 on LEVIR-CD and 0.249 on S2Looking, whereas quality-guided enhancement is stuck at 0.223 and 0.014---gaps of $3.7\times$ and $17.8\times$, respectively. The larger gap on S2Looking is expected: the satellite task is harder even in daytime (clean F1 0.475), and its sparser, noisier texture leaves less signal for a reconstruction-only objective to exploit, whereas the task loss directly targets the change predictions that matter.
 
-\paragraph{Object detection (Table~\ref{tab:det}).} The inversion is even starker on detection. Under synthetic low light on VEDAI, the quality-oriented Zero-DCE \emph{worsens} the daytime detector by $-83.7\%$ (mAP50 $0.086\to0.014$), while detection-guided enhancement improves it by $+629\%$ ($0.086\to0.630$). Crucially, the same pattern holds on \emph{real} nighttime DroneVehicle: Zero-DCE lowers mAP50 by $-1.1\%$ ($0.214\to0.211$) even though it visibly brightens the frames, whereas DARE raises it by $+80.8\%$ ($0.214\to0.386$). This real-night result is the cleanest possible evidence that ``looking good'' and ``working well'' are distinct objectives: a method that improves the image can still hurt the task, and vice versa.
+\paragraph{Object detection (Table~\ref{tab:det}).} The inversion is even starker on detection. Under synthetic low light on VEDAI, the quality-oriented Zero-DCE \emph{worsens} the daytime detector by $-83.7\%$ (mAP50 $0.086\to0.014$), while detection-aware enhancement improves it by $+629\%$ ($0.086\to0.630$). Crucially, the same pattern holds on \emph{real} nighttime DroneVehicle: Zero-DCE lowers mAP50 by $-1.1\%$ ($0.214\to0.211$) even though it visibly brightens the frames, whereas DARE raises it by $+80.8\%$ ($0.214\to0.386$). This real-night result is the cleanest possible evidence that ``looking good'' and ``working well'' are distinct objectives: a method that improves the image can still hurt the task, and vice versa.
 
 \paragraph{Cross-backbone transfer (Table~\ref{tab:sota}).} Night degradation collapses even the strongest backbones (F1 $0.89$--$0.91\to0.004$--$0.09$). A \emph{frozen} DARE enhancer, trained with FC-EF as the validator, recovers the structurally similar U-Net-style backbones to $\approx$0.83 (FC-EF 0.830, ChangeFormer 0.831, BIT 0.824), while the structurally most distinct ChangerEx (ResNet18 + interactive feature exchange) transfers more weakly yet still recovers from 0.024 to 0.669 ($28\times$). This indicates that DARE's cross-backbone generalization depends on the structural similarity between the downstream and the training validator, rather than being fully backbone-agnostic. As a quality-oriented SOTA baseline, SNR-Aware~\cite{snraware} (requiring paired clean supervision and dense reconstruction) lifts FC-EF night F1 to 0.847, constituting the supervised quality-enhancement upper bound; DARE reaches 0.830 under zero paired supervision---$\approx$98\% of that bound---without re-training the downstream.
 
@@ -261,14 +261,14 @@ Configuration & F1\\
 Clean (original night-light) & 0.848\\
 Night (synthetic darkening) & 0.357\\
 Q (quality-guided) & 0.727\\
-\textbf{T (detection-guided)} & \textbf{0.743}\\
+\textbf{T (detection-aware)} & \textbf{0.743}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Replicating the same degradation protocol ($I_n=0.30\,I_c+\mathcal{N}(0,0.06)$) on real night-light texture, darkening collapses FC-EF from 0.848 to 0.357 (recall $0.895\to0.221$, i.e., darkening-induced missed detections), and enhancement recovers it to $\approx$0.74, with detection-guided still slightly above quality-guided (0.743 vs.\ 0.727, $+2.3\%$). Notably, the Q--T gap is far smaller than on LEVIR-CD ($3.7\times$): on sparse point-light sources, quality reconstruction and detection guidance converge (both brighten back the darkened light points), whereas on texture-rich building/vehicle scenes detection guidance additionally learns a task-oriented re-mapping. We discuss this texture dependence as a limitation in Sec.~\ref{sec:discussion}.
+Replicating the same degradation protocol ($I_n=0.30\,I_c+\mathcal{N}(0,0.06)$) on real night-light texture, darkening collapses FC-EF from 0.848 to 0.357 (recall $0.895\to0.221$, i.e., darkening-induced missed detections), and enhancement recovers it to $\approx$0.74, with detection-aware still slightly above quality-guided (0.743 vs.\ 0.727, $+2.3\%$). Notably, the Q--T gap is far smaller than on LEVIR-CD ($3.7\times$): on sparse point-light sources, quality reconstruction and detection guidance converge (both brighten back the darkened light points), whereas on texture-rich building/vehicle scenes detection guidance additionally learns a task-oriented re-mapping. We discuss this texture dependence as a limitation in Sec.~\ref{sec:discussion}.
 
-Fig.~\ref{fig:cd} shows qualitative change-detection examples on both domains, confirming that detection-guided enhancement recovers the change map while quality-guided enhancement recovers only appearance.
+Fig.~\ref{fig:cd} shows qualitative change-detection examples on both domains, confirming that detection-aware enhancement recovers the change map while quality-guided enhancement recovers only appearance.
 
 \subsection{Real-night object detection}
 
@@ -282,7 +282,7 @@ Method & mAP50 & vs.\ raw\\
 \midrule
 Raw (daytime detector) & 0.2136 & ---\\
 Zero-DCE (quality) & 0.2112 & $-1.1\%$\\
-\textbf{DARE (detection-guided)} & \textbf{0.3861} & \textbf{$+80.8\%$}\\
+\textbf{DARE (detection-aware)} & \textbf{0.3861} & \textbf{$+80.8\%$}\\
 night\_adapt (day+night fine-tune) & 0.6773 & $+217\%$\\
 IR (infrared) & 0.7380 & $+245\%$\\
 RGB+IR fusion & 0.7485 & $+250\%$\\
@@ -290,7 +290,7 @@ RGB+IR fusion & 0.7485 & $+250\%$\\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:drone} reveals a clear performance hierarchy: raw (0.2136) $\approx$ Zero-DCE (0.2112) $<$ DARE (0.3861) $<$ night adaptation (0.6773) $<$ infrared (0.7380) $<$ RGB+IR fusion (0.7485). Two observations follow. First, Zero-DCE's brightness boost does not translate into detection: it over-brightens and shifts the radiometric distribution, leaving the daytime detector's domain assumption violated---the $-1.1\%$ drop is the real-night signature of ``looking good $\neq$ working well''. Second, DARE recovers a large share of the loss without re-training or extra hardware: it closes $\sim$33\% of the raw$\to$IR gap ($0.1725/0.5244$) at the cost of only a 48K-parameter front-end. The remaining gap to night adaptation and IR confirms that enhancement is complementary to---not a replacement for---domain adaptation and multi-spectral sensing, as discussed in Sec.~\ref{sec:discussion}. Fig.~\ref{fig:drone} visualizes raw vs.\ detection-guided detection on real nighttime DroneVehicle.
+Table~\ref{tab:drone} reveals a clear performance hierarchy: raw (0.2136) $\approx$ Zero-DCE (0.2112) $<$ DARE (0.3861) $<$ night adaptation (0.6773) $<$ infrared (0.7380) $<$ RGB+IR fusion (0.7485). Two observations follow. First, Zero-DCE's brightness boost does not translate into detection: it over-brightens and shifts the radiometric distribution, leaving the daytime detector's domain assumption violated---the $-1.1\%$ drop is the real-night signature of ``looking good $\neq$ working well''. Second, DARE recovers a large share of the loss without re-training or extra hardware: it closes $\sim$33\% of the raw$\to$IR gap ($0.1725/0.5244$) at the cost of only a 48K-parameter front-end. The remaining gap to night adaptation and IR confirms that enhancement is complementary to---not a replacement for---domain adaptation and multi-spectral sensing, as discussed in Sec.~\ref{sec:discussion}. Fig.~\ref{fig:drone} visualizes raw vs.\ detection-aware detection on real nighttime DroneVehicle.
 
 \subsection{Multi-seed statistical robustness}
 Because enhancement training is stochastic, we verify that the headline conclusions are stable across random seeds. Table~\ref{tab:seeds} reports mean$\pm$std over three seeds for the central comparisons.
@@ -310,14 +310,14 @@ Task & Method & Mean$\pm$std\\
 Change detection (S2Looking, F1) & Retinex-T & $0.249$\\
 \midrule
 \multirow{2}{*}{Detection (VEDAI, mAP50)} & Zero-DCE (quality) & $0.015\pm0.002$\\
- & DGE (detection-guided) & $0.692\pm0.011$\\
+ & detection-aware (black-box) & $0.692\pm0.011$\\
 \midrule
 Detection (DroneVehicle, mAP50) & night\_adapt & $0.664\pm0.007$\\
 \bottomrule
 \end{tabular}}
 \end{table}
 
-Two conclusions follow. First, on LEVIR-CD the Retinex prior matches the black-box enhancer on mean F1 ($0.830$ vs.\ $0.838$) while cutting the standard deviation by $4\times$ ($0.005$ vs.\ $0.019$); the prior therefore buys reproducibility, not just accuracy. Second, the paradigm gap is stable and large on the detection side: across seeds Zero-DCE collapses to $0.015\pm0.002$ while detection-guided enhancement holds at $0.692\pm0.011$, so the ``looking good $\neq$ working well'' inversion is not a single-run artifact.
+Two conclusions follow. First, on LEVIR-CD the Retinex prior matches the black-box enhancer on mean F1 ($0.830$ vs.\ $0.838$) while cutting the standard deviation by $4\times$ ($0.005$ vs.\ $0.019$); the prior therefore buys reproducibility, not just accuracy. Second, the paradigm gap is stable and large on the detection side: across seeds Zero-DCE collapses to $0.015\pm0.002$ while detection-aware enhancement holds at $0.692\pm0.011$, so the ``looking good $\neq$ working well'' inversion is not a single-run artifact.
 
 \subsection{Degradation robustness (cross-illumination)}
 An enhancer trained at one degradation operating point should ideally transfer to nearby ones. Table~\ref{tab:shift} evaluates the Retinex and black-box enhancers (both trained at $d{=}0.30,n{=}0.06$) over a darkness$\times$noise grid on LEVIR-CD.
@@ -364,7 +364,7 @@ Traditional enhancers (HE/Gamma/CLAHE/Retinex/Zero-DCE) & $<$0.05\\
 \end{tabular}}
 \end{table}
 
-\paragraph{Paradigm (Q vs.\ T).} Detection-guided enhancement clearly outperforms quality-guided enhancement (LEVIR F1 0.830 vs.\ 0.223; S2Looking 0.249 vs.\ 0.014; Table~\ref{tab:cd}). Table~\ref{tab:traditional} shows that traditional quality-oriented enhancers---histogram equalization (HE), gamma correction, CLAHE, classical multiscale Retinex (MSR), and Zero-DCE---all collapse below 0.05 F1 on synthetic night, confirming that ``looking good'' does not transfer to ``working well''.
+\paragraph{Paradigm (Q vs.\ T).} Detection-aware enhancement clearly outperforms quality-guided enhancement (LEVIR F1 0.830 vs.\ 0.223; S2Looking 0.249 vs.\ 0.014; Table~\ref{tab:cd}). Table~\ref{tab:traditional} shows that traditional quality-oriented enhancers---histogram equalization (HE), gamma correction, CLAHE, classical multiscale Retinex (MSR), and Zero-DCE---all collapse below 0.05 F1 on synthetic night, confirming that ``looking good'' does not transfer to ``working well''.
 
 \begin{table}[!t]
 \caption{Traditional quality-oriented enhancers fail to recover change detection (frozen FC-EF, change F1).}
@@ -381,7 +381,7 @@ CLAHE & 0.006 & 0.000\\
 Multiscale Retinex (MSR) & 0.006 & 0.000\\
 Zero-DCE & 0.000 & 0.000\\
 \midrule
-DARE (detection-guided) & \textbf{0.830} & \textbf{0.249}\\
+DARE (detection-aware) & \textbf{0.830} & \textbf{0.249}\\
 Clean (upper bound) & 0.893 & 0.475\\
 \bottomrule
 \end{tabular}
@@ -398,10 +398,10 @@ Clean (upper bound) & 0.893 & 0.475\\
 \paragraph{Loss weight $\lambda$.} Sweeping $\lambda\in\{0.001,0.01,0.1,1.0\}$ yields an optimum at $\lambda=0.01$; larger values over-smooth and smaller values under-constrain the reflectance prior.
 
 \subsection{Mechanism analysis}
-Why does the task-driven objective work where quality fails? We probe the downstream feature space with domain-distance metrics (FID and MMD on the FC-EF bottleneck features) and t-SNE projection. On LEVIR-CD, detection-guided enhancement pulls the enhanced features decisively toward the clean-task manifold, whereas quality-guided enhancement leaves a much larger residual domain gap even though it produces visually brighter images---the signature of the ``looking good $\neq$ working well'' inversion. On S2Looking the picture is more nuanced: task-guided enhancement attains the highest F1 (0.303) yet its feature distribution is not the closest to clean, which indicates that DARE does not naively minimize domain distance but re-shapes features in a way that specifically benefits the downstream prediction. Failure cases (Fig.~\ref{fig:fail}) concentrate in tiny objects and heavy occlusions---regions where a global, illumination-only remapping over- or under-corrects and where the lost high-frequency signal cannot be recovered from a single nighttime frame. Fig.~\ref{fig:tsne} shows the t-SNE distributions for both domains.
+Why does the task-driven objective work where quality fails? We probe the downstream feature space with domain-distance metrics (FID and MMD on the FC-EF bottleneck features) and t-SNE projection. On LEVIR-CD, detection-aware enhancement pulls the enhanced features decisively toward the clean-task manifold, whereas quality-guided enhancement leaves a much larger residual domain gap even though it produces visually brighter images---the signature of the ``looking good $\neq$ working well'' inversion. On S2Looking the picture is more nuanced: task-guided enhancement attains the highest F1 (0.303) yet its feature distribution is not the closest to clean, which indicates that DARE does not naively minimize domain distance but re-shapes features in a way that specifically benefits the downstream prediction. Failure cases (Fig.~\ref{fig:fail}) concentrate in tiny objects and heavy occlusions---regions where a global, illumination-only remapping over- or under-corrects and where the lost high-frequency signal cannot be recovered from a single nighttime frame. Fig.~\ref{fig:tsne} shows the t-SNE distributions for both domains.
 
 \subsection{Qualitative analysis}
-Fig.~\ref{fig:cd} illustrates change detection under synthetic night on both domains. On LEVIR-CD (top row), the degraded night input yields an almost empty change map; quality-guided enhancement recovers a visually plausible image but its change map remains fragmented and false-positive-prone, whereas detection-guided enhancement recovers coherent building footprints that closely match the ground truth. The S2Looking examples (bottom row) repeat this pattern on a harder satellite task, where only the detection-guided map recovers the building change region. Fig.~\ref{fig:drone} visualizes real-night vehicle detection on DroneVehicle: the raw RGB frame is barely legible to the daytime detector, while the detection-guided enhancement restores vehicle contrast and the detector recovers a substantially larger fraction of the ground-truth boxes, corroborating the $+80.8\%$ mAP50 gain. Fig.~\ref{fig:heatmap} shows that the task-driven advantage is not confined to the training degradation but extends across the darkness$\times$noise grid, and Fig.~\ref{fig:tsne} confirms the accompanying feature-space shift. Taken together, the visual evidence supports the quantitative claim: detection-guided enhancement changes what the downstream model \emph{sees}, not merely how the image looks.
+Fig.~\ref{fig:cd} illustrates change detection under synthetic night on both domains. On LEVIR-CD (top row), the degraded night input yields an almost empty change map; quality-guided enhancement recovers a visually plausible image but its change map remains fragmented and false-positive-prone, whereas detection-aware enhancement recovers coherent building footprints that closely match the ground truth. The S2Looking examples (bottom row) repeat this pattern on a harder satellite task, where only the detection-aware map recovers the building change region. Fig.~\ref{fig:drone} visualizes real-night vehicle detection on DroneVehicle: the raw RGB frame is barely legible to the daytime detector, while the detection-aware enhancement restores vehicle contrast and the detector recovers a substantially larger fraction of the ground-truth boxes, corroborating the $+80.8\%$ mAP50 gain. Fig.~\ref{fig:heatmap} shows that the task-driven advantage is not confined to the training degradation but extends across the darkness$\times$noise grid, and Fig.~\ref{fig:tsne} confirms the accompanying feature-space shift. Taken together, the visual evidence supports the quantitative claim: detection-aware enhancement changes what the downstream model \emph{sees}, not merely how the image looks.
 
 \subsection{Efficiency}
 
@@ -431,7 +431,7 @@ ResEnh costs the same as Zero-DCE (48K parameters) yet is effective while Zero-D
 \includegraphics[width=0.49\linewidth]{figures/fig1_aerial2.png}\\
 \includegraphics[width=0.49\linewidth]{figures/fig1_sat1.png}\hfill
 \includegraphics[width=0.49\linewidth]{figures/fig1_sat2.png}
-\caption{Qualitative change detection under synthetic night degradation. Top: LEVIR-CD (aerial); bottom: S2Looking (satellite). Each shows (a) clean, (b) degraded night, (c) quality-guided (Q), (d) detection-guided (T).}
+\caption{Qualitative change detection under synthetic night degradation. Top: LEVIR-CD (aerial); bottom: S2Looking (satellite). Each shows (a) clean, (b) degraded night, (c) quality-guided (Q), (d) detection-aware (T).}
 \label{fig:cd}
 \end{figure}
 
@@ -439,7 +439,7 @@ ResEnh costs the same as Zero-DCE (48K parameters) yet is effective while Zero-D
 \centering
 \includegraphics[width=0.49\textwidth]{figures/fig2_drone1.png}\hfill
 \includegraphics[width=0.49\textwidth]{figures/fig2_drone2.png}
-\caption{Real-night vehicle detection on DroneVehicle: raw RGB vs.\ detection-guided enhancement with predicted boxes.}
+\caption{Real-night vehicle detection on DroneVehicle: raw RGB vs.\ detection-aware enhancement with predicted boxes.}
 \label{fig:drone}
 \end{figure*}
 
@@ -462,7 +462,7 @@ ResEnh costs the same as Zero-DCE (48K parameters) yet is effective while Zero-D
 \centering
 \includegraphics[width=0.49\textwidth]{figures/fig5_fail1.png}\hfill
 \includegraphics[width=0.49\textwidth]{figures/fig5_fail2.png}
-\caption{Failure cases under detection-guided enhancement: tiny objects and occlusions.}
+\caption{Failure cases under detection-aware enhancement: tiny objects and occlusions.}
 \label{fig:fail}
 \end{figure*}
 
@@ -470,14 +470,14 @@ ResEnh costs the same as Zero-DCE (48K parameters) yet is effective while Zero-D
 \label{sec:discussion}
 
 \subsection{Scope of the change-detection conclusions}
-Our change-detection conclusions rest primarily on a controlled synthetic degradation protocol ($I_n=0.30\,I_c+\mathcal{N}(0,0.06)$), which isolates illumination-dominated degradation but cannot capture every aspect of real sensor noise and atmospheric effects. To bound this, we validate on the real-night SDGSAT-1 Night-CDP benchmark, where the detection-guided advantage over quality-guided narrows from $3.7\times$ on LEVIR to $+2.3\%$ (0.743 vs.\ 0.727). We attribute this to \emph{texture dependence}: on sparse point-light sources, quality reconstruction and detection guidance converge---both simply brighten the darkened light points---whereas on texture-rich building/vehicle scenes detection guidance additionally learns a task-oriented re-mapping that quality reconstruction lacks. The implication is that the task-driven benefit is strongest where there is rich scene texture for the task to exploit, and it should not be expected to dominate on near-punctual night-light imagery.
+Our change-detection conclusions rest primarily on a controlled synthetic degradation protocol ($I_n=0.30\,I_c+\mathcal{N}(0,0.06)$), which isolates illumination-dominated degradation but cannot capture every aspect of real sensor noise and atmospheric effects. To bound this, we validate on the real-night SDGSAT-1 Night-CDP benchmark, where the detection-aware advantage over quality-guided narrows from $3.7\times$ on LEVIR to $+2.3\%$ (0.743 vs.\ 0.727). We attribute this to \emph{texture dependence}: on sparse point-light sources, quality reconstruction and detection guidance converge---both simply brighten the darkened light points---whereas on texture-rich building/vehicle scenes detection guidance additionally learns a task-oriented re-mapping that quality reconstruction lacks. The implication is that the task-driven benefit is strongest where there is rich scene texture for the task to exploit, and it should not be expected to dominate on near-punctual night-light imagery.
 
 \subsection{Other limitations}
 Three further caveats qualify the results. First, the released SDGSAT-1 Night-CDP benchmark uses night-light-difference pseudo-labels rather than manual annotations, so its absolute F1 should be interpreted as a \emph{real-night domain test} rather than a fully supervised benchmark; we release it to spur real-night change detection, which currently lacks public benchmarks. Second, DARE's cross-backbone transfer decays with the structural similarity between the downstream model and the training validator: ChangerEx recovers to 0.669---still $28\times$ above its 0.024 night F1---but does not reach the $\approx$0.83 of the U-Net-style backbones, indicating that the enhanced images are best matched to backbones that resemble the frozen validator. Third, enhancement alone does not surpass re-training or infrared sensing: on DroneVehicle, DARE reaches mAP50 0.386 against 0.677 (night adaptation) and 0.738 (infrared), so DARE is positioned as a complementary, zero-cost front-end rather than a replacement for domain adaptation or additional sensors.
 
 \section{Conclusion}
 \label{sec:concl}
-This paper shows that in nighttime remote sensing, enhancement for visual quality and enhancement for the downstream task are two distinct and often conflicting objectives: quality-driven enhancement \emph{hurts} downstream performance (real-night $-1.1\%$, synthetic $-83.7\%$), while detection-driven enhancement \emph{helps} ($+80.8\%$, $+629\%$). We proposed \textbf{DARE}, which couples a learnable Retinex decomposition with a detection-guided loss into a cross-task, cross-domain framework. The Retinex physical prior is not decorative: it matches a black-box enhancer on mean F1 while cutting multi-seed variance $4\times$ (std 0.005 vs.\ 0.019) and lifting illumination-shift robustness $\approx$3$\times$. Across two tasks, two imaging domains, and real-night data, DARE consistently recovers downstream performance that quality-oriented enhancement leaves behind, establishing task-driven enhancement as a necessary design choice for nighttime remote sensing. Future work will extend the real-night benchmark to more scenes, incorporate cross-sensor priors, and study the interplay between task-driven enhancement and downstream re-training.
+This paper shows that in nighttime remote sensing, enhancement for visual quality and enhancement for the downstream task are two distinct and often conflicting objectives: quality-driven enhancement \emph{hurts} downstream performance (real-night $-1.1\%$, synthetic $-83.7\%$), while detection-aware enhancement \emph{helps} ($+80.8\%$, $+629\%$). We proposed \textbf{DARE}, which couples a learnable Retinex decomposition with a detection-aware loss into a cross-task, cross-domain framework. The Retinex physical prior is not decorative: it matches a black-box enhancer on mean F1 while cutting multi-seed variance $4\times$ (std 0.005 vs.\ 0.019) and lifting illumination-shift robustness $\approx$3$\times$. Across two tasks, two imaging domains, and real-night data, DARE consistently recovers downstream performance that quality-oriented enhancement leaves behind, establishing task-driven enhancement as a necessary design choice for nighttime remote sensing. Future work will extend the real-night benchmark to more scenes, incorporate cross-sensor priors, and study the interplay between task-driven enhancement and downstream re-training.
 
 \begin{thebibliography}{45}
 \bibitem{self} X.~Zhao and S.~You, ``A lightweight convolutional neural network-based method for extremely low-light RAW image enhancement,'' \emph{Remote Sens.}, vol.~18, no.~23, p.~4181, 2026.
