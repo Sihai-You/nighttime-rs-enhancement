@@ -164,11 +164,12 @@ DroneVehicle（真实夜间） & 0.214 & $-1.1\%$（Zero-DCE） & \textbf{$+80.8
 FC-EF（早融合 U-Net） & 0.893 & 0.004 & 0.830\\
 ChangeFormerV6 & 0.904 & 0.086 & \textbf{0.831}\\
 BIT（transformer） & 0.899 & 0.019 & \textbf{0.824}\\
+ChangerEx（r18） & 0.914 & 0.024 & \textbf{0.669}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-夜间退化即使对最强 transformer 骨干也是致命的（F1 $0.90\to0.02$--$0.09$），而冻结的 DARE 增强器将其恢复到 $\approx$0.83，与 FC-EF 持平，证明 DARE 是骨干无关、即插即用的前端。作为画质导向 SOTA 增强器基线，SNR-Aware 将 FC-EF 夜间 F1 从 0.004 提升至 0.847——与 DARE（0.830）相当，但需成对干净监督与稠密重建；DARE 仅需冻结的下游任务损失。
+夜间退化即使对最强骨干也是致命的（F1 $0.89$--$0.91\to0.004$--$0.09$），而冻结的 DARE 增强器将其全部恢复（FC-EF/ChangeFormer/BIT 至 $\approx$0.83，ChangerEx 至 0.669），证明 DARE 是骨干无关、即插即用的前端。作为画质导向 SOTA 增强器基线，SNR-Aware 将 FC-EF 夜间 F1 从 0.004 提升至 0.847——与 DARE（0.830）相当，但需成对干净监督与稠密重建；DARE 仅需冻结的下游任务损失。
 
 图~\ref{fig:cd} 展示两个域的变化检测定性示例。
 

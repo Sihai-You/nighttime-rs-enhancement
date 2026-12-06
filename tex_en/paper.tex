@@ -178,11 +178,12 @@ Backbone & Clean & Night & $+$ DARE\\
 FC-EF (early-fusion U-Net) & 0.893 & 0.004 & 0.830\\
 ChangeFormerV6 & 0.904 & 0.086 & \textbf{0.831}\\
 BIT (transformer) & 0.899 & 0.019 & \textbf{0.824}\\
+ChangerEx (r18) & 0.914 & 0.024 & \textbf{0.669}\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Night degradation collapses even the strongest transformer backbones (F1 $0.90\to0.02$--$0.09$), while a \emph{frozen} DARE enhancer recovers them to $\approx$0.83, matching FC-EF. This confirms DARE is a \emph{backbone-agnostic, plug-in front-end} rather than an artifact of one validator. As a quality-oriented SOTA enhancer baseline, SNR-Aware lifts FC-EF night F1 from 0.004 to 0.847---comparable to DARE (0.830) yet requiring paired clean supervision and dense reconstruction; DARE needs only the frozen downstream task loss.
+Night degradation collapses even the strongest backbones (F1 $0.89$--$0.91\to0.004$--$0.09$), while a \emph{frozen} DARE enhancer recovers all of them (FC-EF/ChangeFormer/BIT to $\approx$0.83, ChangerEx to 0.669). This confirms DARE is a \emph{backbone-agnostic, plug-in front-end} rather than an artifact of one validator. As a quality-oriented SOTA enhancer baseline, SNR-Aware lifts FC-EF night F1 from 0.004 to 0.847---comparable to DARE (0.830) yet requiring paired clean supervision and dense reconstruction; DARE needs only the frozen downstream task loss.
 
 Fig.~\ref{fig:cd} shows qualitative change-detection examples on both domains, confirming that detection-guided enhancement recovers the change map while quality-guided enhancement recovers only appearance.
 
