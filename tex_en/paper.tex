@@ -81,12 +81,12 @@ Section~\ref{sec:exp} shows these objectives are not merely different but often 
 \subsection{DARE overview}
 DARE instantiates the task-driven paradigm with a Retinex physical prior. It consists of a lightweight illumination-estimation network (IllumNet) whose output is remapped by a learnable gamma and used to restore the input; the restored image feeds a frozen downstream model whose task loss is back-propagated through the enhancer. Fig.~\ref{fig:method} illustrates the full pipeline.
 
-\begin{figure}[!t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=\linewidth]{figures/fig_method.png}
+\includegraphics[width=\textwidth]{figures/fig_method.png}
 \caption{Overview of DARE. A nighttime image $I_n$ is decomposed by IllumNet into illumination $L$ and reflectance $R$; the illumination is remapped by a learnable gamma $\gamma$ to reconstruct $\hat{I}$, which feeds a frozen downstream model (FC-EF for change detection, YOLOv8 for detection). The task loss $\mathcal{L}_{\mathrm{task}}$ is back-propagated through the enhancer (dashed red), jointly with the reflectance $\mathcal{L}_{\mathrm{reflect}}$ and TV $\mathcal{L}_{\mathrm{TV}}$ regularizers.}
 \label{fig:method}
-\end{figure}
+\end{figure*}
 
 \subsection{Retinex decomposition (physical prior)}
 Nighttime degradation is dominated by illumination, motivating the Retinex decomposition
@@ -435,36 +435,36 @@ ResEnh costs the same as Zero-DCE (48K parameters) yet is effective while Zero-D
 \label{fig:cd}
 \end{figure}
 
-\begin{figure}[!t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.49\linewidth]{figures/fig2_drone1.png}\hfill
-\includegraphics[width=0.49\linewidth]{figures/fig2_drone2.png}
+\includegraphics[width=0.49\textwidth]{figures/fig2_drone1.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/fig2_drone2.png}
 \caption{Real-night vehicle detection on DroneVehicle: raw RGB vs.\ detection-guided enhancement with predicted boxes.}
 \label{fig:drone}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[!t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=\linewidth]{figures/fig3_heatmap.png}
+\includegraphics[width=\textwidth]{figures/fig3_heatmap.png}
 \caption{Change-detection F1 as a function of darkness factor and noise level for Q and T.}
 \label{fig:heatmap}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[!t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.49\linewidth]{figures/fig4_tsne_levir.png}\hfill
-\includegraphics[width=0.49\linewidth]{figures/fig4_tsne_s2.png}
+\includegraphics[width=0.49\textwidth]{figures/fig4_tsne_levir.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/fig4_tsne_s2.png}
 \caption{t-SNE visualization of downstream detector features for clean / night / Q / T inputs.}
 \label{fig:tsne}
-\end{figure}
+\end{figure*}
 
-\begin{figure}[!t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.49\linewidth]{figures/fig5_fail1.png}\hfill
-\includegraphics[width=0.49\linewidth]{figures/fig5_fail2.png}
+\includegraphics[width=0.49\textwidth]{figures/fig5_fail1.png}\hfill
+\includegraphics[width=0.49\textwidth]{figures/fig5_fail2.png}
 \caption{Failure cases under detection-guided enhancement: tiny objects and occlusions.}
 \label{fig:fail}
-\end{figure}
+\end{figure*}
 
 \section{Discussion and Limitations}
 \label{sec:discussion}
