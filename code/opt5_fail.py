@@ -103,7 +103,7 @@ def main():
             pl = torch.sigmoid(fc(torch.cat([da, db], 1).to(device))).cpu()
             pt = torch.sigmoid(fc(torch.cat([ea, eb], 1).to(device))).cpu()
 
-        fig, axes = plt.subplots(3, 4, figsize=(14, 10))
+        fig, axes = plt.subplots(3, 4, figsize=(3.6, 2.7))
         for rr, (rname, ra, rb, rpred) in enumerate([
                 ("clean", a, b, pc), ("night", da, db, pl),
                 ("enh-T", ea, eb, pt)]):
@@ -118,12 +118,12 @@ def main():
                 ax.imshow(im, cmap=cmap, vmin=0, vmax=1)
                 ax.set_xticks([]); ax.set_yticks([])
                 if rr == 0:
-                    ax.set_title(["A (t1)", "B (t2)", "GT change", "pred"][c], fontsize=11)
-            axes[rr, 0].set_ylabel(rname, fontsize=11)
-        plt.suptitle(f"idx={i} clean_f1={r['f1c']:.3f} enhT_f1={r['f1t']:.3f}", fontsize=12)
+                    ax.set_title(["A (t1)", "B (t2)", "GT change", "pred"][c], fontsize=9)
+            axes[rr, 0].set_ylabel(rname, fontsize=9)
+        plt.suptitle(f"idx={i} clean_f1={r['f1c']:.3f} enhT_f1={r['f1t']:.3f}", fontsize=10)
         plt.tight_layout()
         out = os.path.join(args.out, f"fail_{i}.png")
-        plt.savefig(out, dpi=120, bbox_inches="tight")
+        plt.savefig(out, dpi=330, bbox_inches="tight")
         plt.close(fig)
         print(f"[fail] saved {out}", flush=True)
 
