@@ -185,6 +185,26 @@ ChangerEx (r18) & 0.914 & 0.024 & \textbf{0.669}\\
 
 Night degradation collapses even the strongest backbones (F1 $0.89$--$0.91\to0.004$--$0.09$), while a \emph{frozen} DARE enhancer recovers all of them (FC-EF/ChangeFormer/BIT to $\approx$0.83, ChangerEx to 0.669). This confirms DARE is a \emph{backbone-agnostic, plug-in front-end} rather than an artifact of one validator. As a quality-oriented SOTA enhancer baseline, SNR-Aware lifts FC-EF night F1 from 0.004 to 0.847---comparable to DARE (0.830) yet requiring paired clean supervision and dense reconstruction; DARE needs only the frozen downstream task loss.
 
+\subsection{Real-night change detection benchmark (SDGSAT-1 Night-CDP)}
+
+\begin{table}[!t]
+\caption{Real-night change detection on SDGSAT-1 Night-CDP (change F1).}
+\label{tab:sdgsat}
+\centering
+\begin{tabular}{lc}
+\toprule
+Configuration & F1\\
+\midrule
+Clean (original night-light) & 0.848\\
+Night (synthetic darkening) & 0.357\\
+Q (quality-guided) & 0.727\\
+\textbf{T (detection-guided)} & \textbf{0.743}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Replicating the same degradation protocol ($I_n=0.30\,I_c+\mathcal{N}(0,0.06)$) on real night-light texture, darkening collapses FC-EF from 0.848 to 0.357 (recall $0.895\to0.221$, i.e., darkening-induced missed detections), and enhancement recovers it to $\approx$0.74, with detection-guided still slightly above quality-guided (0.743 vs.\ 0.727, $+2.3\%$). Notably, the Q--T gap is far smaller than on LEVIR-CD ($3.7\times$): on sparse point-light sources, quality reconstruction and detection guidance converge (both brighten back the darkened light points), whereas on texture-rich building/vehicle scenes detection guidance additionally learns a task-oriented re-mapping. We discuss this texture dependence as a limitation in Sec.~\ref{sec:concl}.
+
 Fig.~\ref{fig:cd} shows qualitative change-detection examples on both domains, confirming that detection-guided enhancement recovers the change map while quality-guided enhancement recovers only appearance.
 
 \subsection{Real-night object detection}
@@ -313,7 +333,7 @@ ResEnh costs the same as Zero-DCE (48K parameters) yet is effective while Zero-D
 
 \section{Conclusion}
 \label{sec:concl}
-This paper shows that in nighttime remote sensing, enhancement for visual quality and enhancement for the downstream task are two distinct and often conflicting objectives: quality-driven enhancement \emph{hurts} downstream performance (real-night $-1.1\%$, synthetic $-83.7\%$), while detection-driven enhancement \emph{helps} ($+80.8\%$, $+629\%$). The proposed DARE couples a learnable Retinex decomposition with a detection-guided loss into a cross-task, cross-domain framework whose physical prior further improves multi-seed stability (std 0.005 vs.\ 0.019) and illumination-shift robustness ($\approx$3$\times$). Limitations include that the change-detection conclusions rest mainly on synthetic degradation, and that the released real-night SDGSAT-1 Night-CDP benchmark uses night-light-difference pseudo-labels rather than manual annotations. Enhancement alone does not surpass re-training or infrared sensing---DARE is thus positioned as a complementary, zero-cost front-end. Future work will extend the real-night benchmark to more scenes and the framework to cross-sensor scenarios.
+This paper shows that in nighttime remote sensing, enhancement for visual quality and enhancement for the downstream task are two distinct and often conflicting objectives: quality-driven enhancement \emph{hurts} downstream performance (real-night $-1.1\%$, synthetic $-83.7\%$), while detection-driven enhancement \emph{helps} ($+80.8\%$, $+629\%$). The proposed DARE couples a learnable Retinex decomposition with a detection-guided loss into a cross-task, cross-domain framework whose physical prior further improves multi-seed stability (std 0.005 vs.\ 0.019) and illumination-shift robustness ($\approx$3$\times$). Limitations include that the change-detection conclusions rest mainly on synthetic degradation; on the real-night SDGSAT-1 Night-CDP benchmark, the detection-guided advantage over quality-guided narrows from $3.7\times$ on LEVIR to $+2.3\%$ (0.743 vs.\ 0.727), indicating that the ``detection-guided $>$ quality-guided'' gain weakens with texture sparsity---the two converge on sparse point-light sources and only diverge on texture-rich scenes. In addition, the released real-night SDGSAT-1 Night-CDP benchmark uses night-light-difference pseudo-labels rather than manual annotations. Enhancement alone does not surpass re-training or infrared sensing---DARE is thus positioned as a complementary, zero-cost front-end. Future work will extend the real-night benchmark to more scenes and the framework to cross-sensor scenarios.
 
 \begin{thebibliography}{31}
 \bibitem{self} X.~Zhao and S.~You, ``A lightweight convolutional neural network-based method for extremely low-light RAW image enhancement,'' \emph{Remote Sens.}, vol.~18, no.~23, p.~4181, 2026.
